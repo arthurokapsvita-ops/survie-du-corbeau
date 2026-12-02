@@ -218,21 +218,26 @@ function economyPanel(){
  let h='<section class="card"><h2>🏪 Boutique d’opportunités</h2><p class="small">Une compétence apparaît uniquement lorsque sa réserve atteint 100 %. Chaque offre est visible seulement si son seuil de réserve est atteint. Chaque achat coûte de l’énergie et de la réserve ; le temps est ajouté aux crédits.</p>';
  const arrival=nextShopArrival();
  h+=arrival?`<div class="note" style="border:1px solid #d6a849"><div class="small">📦 Nouvel arrivage dans</div><div class="clock" style="font-size:1.55rem">${fmtClock(arrival.delay)}</div><div class="small">${arrival.emoji} ${esc(arrival.name)} · offre ${arrival.mult*100} %</div></div>`:`<div class="note">📦 Tous les paliers jusqu’à 400 % sont disponibles. Prochain arrivage après un achat.</div>`;
- // Premier achat réalisable parmi les offres déjà affichées, sous réserve d'énergie.
+ // Estimation du premier achat possible, même si aucune offre n'est encore affichée.
+ // Une offre exige à la fois le palier de réserve ET son coût en énergie.
  const waiting=[];
  for(const [id,emoji,name] of specs){
   if(id==='travail')continue;
   const sk=state.skills[id];
   for(const mult of [1,2,3,4]){
-   if(sk.reserve+1e-8<sk.level*mult)continue;
-   const price=.2*sk.level*mult;
-   if(state.energy+1e-9<price)waiting.push({emoji,name,mult,delay:energyPurchaseWait(price),price});
+   const threshold=sk.level*mult,price=.2*threshold;
+   const reserveWait=Math.max(0,(threshold-sk.reserve)*1440/Math.max(1,sk.level));
+   const energyWait=energyPurchaseWait(price);
+   const delay=Math.max(reserveWait,energyWait);
+   waiting.push({emoji,name,mult,delay,price,reserveWait,energyWait});
   }
  }
  waiting.sort((a,b)=>a.delay-b.delay||a.price-b.price);
  const soon=waiting[0];
  if(soon){
-  h+=`<div class="note" style="border:1px solid #6c9dd5"><div class="small">⚡ Prochain achat accessible dans (estimation)</div><div class="clock" style="font-size:1.55rem">${Number.isFinite(soon.delay)?fmtClock(soon.delay):'En attente de récupération'}</div><div class="small">${soon.emoji} ${esc(soon.name)} · offre ${soon.mult*100} % · manque ${(soon.price-state.energy).toFixed(2)} ⚡</div><div class="small">Calcul selon la régénération nette actuelle (${net().toFixed(2)} ⚡/h). Les besoins vitaux et les activités peuvent modifier le délai.</div></div>`;
+  const ready=soon.delay<=1e-8;
+  const clock=ready?'Achat disponible':Number.isFinite(soon.delay)?fmtClock(soon.delay):'En attente de récupération';
+  h+=`<div class="note" style="border:1px solid #6c9dd5"><div class="small">⚡ ${ready?'Achat accessible':'Prochain achat accessible dans (estimation)'}</div><div class="clock" style="font-size:1.55rem">${clock}</div><div class="small">${soon.emoji} ${esc(soon.name)} · offre ${soon.mult*100} %</div><div class="small">⏳ Réserve : ${fmtClock(soon.reserveWait)} · ⚡ Énergie : ${Number.isFinite(soon.energyWait)?fmtClock(soon.energyWait):'récupération requise'}</div><div class="small">Estimation selon la régénération nette actuelle (${net().toFixed(2)} ⚡/h). Les besoins vitaux et les activités peuvent modifier le délai.</div></div>`;
  }
  let shown=0;
  for(const [id,emoji,name] of specs){
