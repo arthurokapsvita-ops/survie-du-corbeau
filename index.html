@@ -227,8 +227,12 @@ function economyPanel(){
  }
  if(!shown)h+='<p class="small">Aucune compétence à 100 % pour le moment. Le prochain arrivage est indiqué ci-dessus.</p>';
  h+='</section><section class="card"><h2>⏱️ Crédits de pratique</h2><p class="small">Crédit utilisable à tout moment, y compris via les decks. Achat débité immédiatement en réserve et énergie. XP uniquement pendant la pratique. Les séances guidées continuent sans XP lorsque le crédit est épuisé.</p>';
- for(let [id,emoji,name] of specs){if(id==='travail')continue;let sk=state.skills[id],left=credit(id);h+=`<div class="note"><div class="line"><strong>${emoji} ${name} · LV ${sk.level}</strong><span>${fmtClock(left)}</span></div><div class="small">Réserve : ${sk.reserve.toFixed(2)} / ${sk.level} min · XP ${sk.xp}/${sk.level+1}</div><button data-skill="${id}" ${!sk.running&&(left<=0||state.energy<0||state.sleeping||breakData().running)?'disabled':''}>${sk.running?'⏹ Arrêter':'▶ Pratiquer'}</button></div>`;}
- h+='</section><section class="card"><h2>🃏 Decks de compétences</h2><p class="small">Les cartes restent accessibles à tout moment. Pour lancer un chronomètre guidé, il faut du crédit de pratique de la compétence correspondante.</p>';for(let [id,,name] of specs){if(id==='travail')continue;h+=`<details><summary>${esc(name)} · ${fmtClock(credit(id))} de crédit</summary>${deckUI(id,state.skills[id])}</details>`;}h+='</section>';return h;
+ for(let [id,emoji,name] of specs){
+  if(id==='travail')continue;
+  const sk=state.skills[id],left=credit(id);
+  h+=`<div class="note"><div class="line"><strong>${emoji} ${esc(name)} · LV ${sk.level}</strong><span>${fmtClock(left)}</span></div><div class="small">Réserve : ${sk.reserve.toFixed(2)} / ${sk.level} min · XP ${sk.xp}/${sk.level+1}</div><button data-skill="${id}" ${!sk.running&&(left<=0||state.energy<0||state.sleeping||breakData().running)?'disabled':''}>${sk.running?'⏹ Arrêter':'▶ Pratiquer'}</button><details style="margin-top:12px"><summary>🃏 Deck de ${esc(name)} · ${deck(id).length}/${capacity(sk.level)} cartes</summary>${deckUI(id,sk)}</details></div>`;
+ }
+ h+='</section>';return h;
 }
 function breakPanel(){let b=breakData();return `<section class="card"><h2>🥱 Break · Niveau ${b.level}</h2><p>XP : ${b.xp} / ${b.level+1} · ${b.running?'En cours':'Au repos'} · Bonus max. aux jauges : satiété +${(.025*b.level).toFixed(3)}, hydratation +${(.025*b.level).toFixed(3)}, éveil +${(.05*b.level).toFixed(3)} ⚡/h</p><p class="small">+1 XP/min en Break ou pendant le sommeil ; −1 XP/min éveillé hors Break. Niveau minimum 1. Gratuit, sans deck.</p><button data-break="toggle" ${!b.running&&(state.sleeping||Object.values(state.skills).some(x=>x.running))?'disabled':''}>${b.running?'⏹ Arrêter Break':'▶ Démarrer Break'}</button></section>`;}
 function resetCycle(){/* La Routine ne dépend plus de l'éveil. */}
