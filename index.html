@@ -68,10 +68,65 @@ function credit(id){return Math.max(0,finite((state.credits||{})[id],0));}
 function simpleMode(){return state.playMode==='simple';}
 function pomoMode(){return state.playMode==='pomodoro';}
 function pomo(){if(!state.pomodoro||!Array.isArray(state.pomodoro.sequence))state.pomodoro={sequence:[...routine().sequence],index:0,phase:'rest',remaining:null,duration:null,running:false,last:now()};return state.pomodoro;}
-function pomoNewCycle(){let p=pomo();p.sequence=[...routine().draft];p.index=0;p.phase='rest';p.remaining=null;p.duration=null;p.running=false;p.last=now();for(const sk of Object.values(state.skills))sk.running=false;}
-function pomoPrepare(){let p=pomo();if(!p.sequence.length)return null;p.index=((p.index%p.sequence.length)+p.sequence.length)%p.sequence.length;let id=p.sequence[p.index],sk=state.skills[id];if(!sk)return null;if(p.remaining===null||!Number.isFinite(p.remaining)){p.duration=Math.max(1,(sk.level+1)-sk.xp);p.remaining=p.duration;}return {p,id,sk};}
-function pomoTick(t=now()){if(!pomoMode())return;let p=pomo(),dt=p.running?Math.max(0,(t-(p.last||t))/60000):0;p.last=t;if(!p.running||!p.sequence.length)return;let guard=0;while(dt>1e-9&&guard++<10000){let cur=pomoPrepare();if(!cur)break;let {sk}=cur,used=Math.min(dt,p.remaining);if(p.phase==='practice'){let total=(sk.elapsed||0)+used,whole=Math.floor(total+1e-9);sk.elapsed=total-whole;sk.xp+=whole;while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++;}}p.remaining-=used;dt-=used;if(p.remaining<=1e-8){if(p.phase==='rest'){p.phase='practice';p.remaining=p.duration;}else{p.phase='rest';p.index=(p.index+1)%p.sequence.length;p.remaining=null;p.duration=null;}}}}
-function pomoPanel(){let cur=pomoPrepare(),p=pomo();if(!cur)return `<section class="card"><h2>🍅 Pomodoro</h2><p>Ajoute des compétences au cycle pour commencer.</p></section>`;let x=specs.find(v=>v[0]===cur.id),name=x?x[1]+' '+x[2]:cur.id;return `<section class="card"><h2>🍅 Pomodoro · ${p.index+1}/${p.sequence.length}</h2><h3>${name}</h3><p>${p.phase==='rest'?'🥱 Repos':'💪 Pratique'} · ${p.running?'▶ En cours':'⏸ En pause'}</p><div class="clock">${fmtClock(p.remaining)}</div>${bar('Progression de la phase',p.duration-p.remaining,p.duration,'#eac467','min',1)}<p class="small">Repos et pratique : ${fmtClock(p.duration)} chacun, calculés sur l’XP manquant au début de la case. +1 XP/min en pratique.</p><div class="actions"><button data-pomo="toggle" class="primary">${p.running?'⏸ Pause':'▶ Reprendre / démarrer'}</button><button data-pomo="restart" class="danger">🔄 Nouveau cycle</button></div><p class="small">Le chronomètre garde sa progression en pause, même après fermeture de l’application.</p></section>`;}
+function pomoNewCycle(){let p=pomo();p.sequence=[...routine().draft];p.index=0;p.phase='rest';p.remaining=null;p.duration=null;p.restWork=null;p.running=false;p.last=now();for(const sk of Object.values(state.skills))sk.running=false;}
+function pomoPrepare(){
+ let p=pomo();if(!p.sequence.length)return null;
+ p.index=((p.index%p.sequence.length)+p.sequence.length)%p.sequence.length;
+ let id=p.sequence[p.index],sk=state.skills[id];if(!sk)return null;
+ if(p.remaining===null||!Number.isFinite(p.remaining)){
+  p.duration=Math.max(1,(sk.level+1)-sk.xp);
+  p.remaining=p.duration;
+  p.restWork=p.duration;
+ }
+ if(p.phase==='rest'&&!Number.isFinite(p.restWork))p.restWork=p.remaining;
+ return {p,id,sk};
+}
+function pomoRestWait(p,t){
+ return simpleWaitMinutes(Math.max(0,p.restWork??p.remaining),t);
+}
+function pomoTick(t=now()){
+ if(!pomoMode())return;
+ let p=pomo(),start=p.last||t,dt=p.running?Math.max(0,(t-start)/60000):0;
+ p.last=t;if(!p.running||!p.sequence.length)return;
+ let cursor=start,guard=0;
+ while(dt>1e-9&&guard++<10000){
+  let cur=pomoPrepare();if(!cur)break;
+  let {sk}=cur,used;
+  if(p.phase==='rest'){
+   let factor=simpleWeekFactor(cursor);
+   let untilHour=Math.max(1e-8,(simpleNextHour(cursor)-cursor)/60000);
+   used=Math.min(dt,untilHour,Math.max(0,p.restWork)*factor);
+   p.restWork=Math.max(0,p.restWork-used/factor);
+   p.remaining=pomoRestWait(p,cursor+used*60000);
+  }else{
+   used=Math.min(dt,p.remaining);
+   let total=(sk.elapsed||0)+used,whole=Math.floor(total+1e-9);
+   sk.elapsed=total-whole;sk.xp+=whole;
+   while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++;}
+   p.remaining-=used;
+  }
+  dt-=used;cursor+=used*60000;
+  if(p.phase==='rest'?p.restWork<=1e-8:p.remaining<=1e-8){
+   if(p.phase==='rest'){p.phase='practice';p.remaining=p.duration;p.restWork=0;}
+   else{p.phase='rest';p.index=(p.index+1)%p.sequence.length;p.remaining=null;p.duration=null;p.restWork=null;}
+  }
+  if(used<=1e-10&&dt>0)break;
+ }
+}
+function pomoPanel(){
+ let cur=pomoPrepare(),p=pomo();
+ if(!cur)return `<section class="card"><h2>🍅 Pomodoro</h2><p>Ajoute des compétences au cycle pour commencer.</p></section>`;
+ let x=specs.find(v=>v[0]===cur.id),name=x?x[1]+' '+x[2]:cur.id;
+ let remaining=p.phase==='rest'?pomoRestWait(p,now()):p.remaining;
+ let total=p.phase==='rest'?Math.max(remaining,1e-8):p.duration;
+ return `<section class="card"><h2>🍅 Pomodoro · ${p.index+1}/${p.sequence.length}</h2><h3>${name}</h3>
+ <p>${p.phase==='rest'?'🥱 Repos':'💪 Pratique'} · ${p.running?'▶ En cours':'⏸ En pause'}</p>
+ <div class="clock">${fmtClock(remaining)}</div>
+ ${bar('Progression de la phase',p.phase==='rest'?0:p.duration-p.remaining,total,'#eac467','min',1)}
+ <p class="small">💪 Pratique : ${fmtClock(p.duration)} · 🥱 Repos selon le coefficient hebdomadaire : ${simpleWeekFactor(now()).toFixed(4)} min par minute de pratique (168 paliers horaires).</p>
+ <div class="actions"><button data-pomo="toggle" class="primary">${p.running?'⏸ Pause':'▶ Reprendre / démarrer'}</button><button data-pomo="restart" class="danger">🔄 Nouveau cycle</button></div>
+ <p class="small">Pause et reprise sans remise à zéro. Le repos tient compte des changements d’heure, même après fermeture de l’application.</p></section>`;
+}
 
 function prepaidMode(){return state.playMode==='opportunist'||state.playMode==='routine'||simpleMode();}
 function deckAccessible(id){return prepaidMode()||credit(id)>0;}
@@ -594,7 +649,7 @@ function nicotine(t=now()){
 }
 function nicotineUI(){let n=nicotine(),sec=Math.max(0,Math.ceil((n.next-now())/1000)),label=[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(x=>String(x).padStart(2,'0')).join(':');return `<button type="button" data-nicotine="1" ${n.stock===0?'disabled':''} aria-label="${n.stock?'Enregistrer une cigarette consommée':'Temps avant prochaine autorisation'}" style="font-size:11px;line-height:1.2;padding:3px 5px;min-height:0;width:auto;margin:0;background:transparent;border:0;color:inherit;font-variant-numeric:tabular-nums;white-space:nowrap">🚬 ${n.stock||label}</button>`;}
 const openPurchases=new Set();
-function view(){tick();nicotine();if(pomoMode()){let m=sleepNeed();let h=routinePanel()+pomoPanel()+`<section class="card"><div class="line"><h2>🌙 Éveil et sommeil</h2>${nicotineUI()}</div>${bar('🌙 Éveil',state.alert,17,'#a997ee','h',2)}<div class="note"><div class="small">Sommeil nécessaire pour recharger l’éveil</div><div class="number">${fmtMin(m)}</div><div class="small">Réveil hypothétique : ${clock(now()+m*60000)}</div></div><div class="actions"><button class="${state.sleeping?'danger':'primary'}" data-act="sleep">${state.sleeping?'⏸️ Mettre le sommeil en pause':'▶️ Démarrer le sommeil'}</button></div><form id="wake-plan"><label for="wake-target">Réveil souhaité (date et heure)</label><input id="wake-target" type="datetime-local" required value="${wakeInput()}"><div class="actions"><button type="submit">Planifier le réveil</button><button type="button" data-act="clear-wake">Effacer</button></div></form>${sleepPlan()}<p class="small">Projection indicative, sans alarme automatique.</p></section><section class="card"><h2>⚙️ Données et sauvegardes</h2><button data-act="export">⬇️ Exporter JSON</button><button data-act="import">⬆️ Importer JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden></section><p class="footer">Survie du Corbeau · V1.2.8</p>`;$("#app").innerHTML=h;save();return;}if(randomMode()&&randomCurrent()!=="russe")rusPanel=false;if(randomMode()&&randomCurrent()!=="hygiene")basePanel=false;if(rusPanel){$("#app").innerHTML=rusUI();return;}if(state.training){$("#app").innerHTML=trainingUI();return;}if(state.plancheSession||planchePanel){$("#app").innerHTML=plancheUI();return;}if(trainingPanel&&!trainingAvailable())trainingPanel=false;if(trainingPanel){$("#app").innerHTML=trainingUI();return;}if(state.expedition||state.expeditionReport){if(state.expeditionReport)atlasPanel='report';$("#app").innerHTML=atlasUI();return;}if(atlasPanel&&!availableRando()){atlasPanel=null;routeDraft=null;}if(atlasPanel){$("#app").innerHTML=atlasUI();return;}if(state.fabrication){$("#app").innerHTML=recipeUI();return;}if(panel&&!availableCuisine()){panel=null;draft=null;}if(panel){$("#app").innerHTML=recipeUI();return;}if(basePanel){$("#app").innerHTML=baseUI();return;}const y=window.scrollY;const focused=document.activeElement;const focusedId=focused?.id;const focusedValue=focused?.value;let h=routinePanel()+(simpleMode()?'':breakPanel());
+function view(){tick();nicotine();if(pomoMode()){let m=sleepNeed();let h=routinePanel()+pomoPanel()+`<section class="card"><div class="line"><h2>🌙 Éveil et sommeil</h2>${nicotineUI()}</div>${bar('🌙 Éveil',state.alert,17,'#a997ee','h',2)}<div class="note"><div class="small">Sommeil nécessaire pour recharger l’éveil</div><div class="number">${fmtMin(m)}</div><div class="small">Réveil hypothétique : ${clock(now()+m*60000)}</div></div><div class="actions"><button class="${state.sleeping?'danger':'primary'}" data-act="sleep">${state.sleeping?'⏸️ Mettre le sommeil en pause':'▶️ Démarrer le sommeil'}</button></div><form id="wake-plan"><label for="wake-target">Réveil souhaité (date et heure)</label><input id="wake-target" type="datetime-local" required value="${wakeInput()}"><div class="actions"><button type="submit">Planifier le réveil</button><button type="button" data-act="clear-wake">Effacer</button></div></form>${sleepPlan()}<p class="small">Projection indicative, sans alarme automatique.</p></section><section class="card"><h2>⚙️ Données et sauvegardes</h2><button data-act="export">⬇️ Exporter JSON</button><button data-act="import">⬆️ Importer JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden></section><p class="footer">Survie du Corbeau · V1.2.9</p>`;$("#app").innerHTML=h;save();return;}if(randomMode()&&randomCurrent()!=="russe")rusPanel=false;if(randomMode()&&randomCurrent()!=="hygiene")basePanel=false;if(rusPanel){$("#app").innerHTML=rusUI();return;}if(state.training){$("#app").innerHTML=trainingUI();return;}if(state.plancheSession||planchePanel){$("#app").innerHTML=plancheUI();return;}if(trainingPanel&&!trainingAvailable())trainingPanel=false;if(trainingPanel){$("#app").innerHTML=trainingUI();return;}if(state.expedition||state.expeditionReport){if(state.expeditionReport)atlasPanel='report';$("#app").innerHTML=atlasUI();return;}if(atlasPanel&&!availableRando()){atlasPanel=null;routeDraft=null;}if(atlasPanel){$("#app").innerHTML=atlasUI();return;}if(state.fabrication){$("#app").innerHTML=recipeUI();return;}if(panel&&!availableCuisine()){panel=null;draft=null;}if(panel){$("#app").innerHTML=recipeUI();return;}if(basePanel){$("#app").innerHTML=baseUI();return;}const y=window.scrollY;const focused=document.activeElement;const focusedId=focused?.id;const focusedValue=focused?.value;let h=routinePanel()+(simpleMode()?'':breakPanel());
 if(!simpleMode()){let n=net(),time=n>0?fmtMin((100-state.energy)/n*60):'Impossible au rythme actuel';h+=`<section class="card"><div class="line"><h2>État du personnage</h2>${nicotineUI()}</div>${bar('⚡ Énergie',state.energy,100,'#eac467','pts',1)}<div class="stats"><div class="note">Bilan énergétique<br><span class="number ${n<0?'negative':''}">${n>=0?'+':''}${n.toFixed(2)} / h</span></div><div class="note">Récupération complète<br><span class="number">${state.energy>=100?'Réserve > 100':time}</span></div></div><div class="note" style="margin-top:12px"><div class="small">⚡ Temps avant sortie du déficit énergétique</div><div class="clock">${state.energy>=0?'00:00:00':n>0?fmtClock(-state.energy/n*60):'Impossible au rythme actuel'}</div></div><p class="small">Estimation au rythme actuel, sans prédire l'évolution future des réserves.</p>${bar('🍲 Satiété',state.food,2000,'#f4a366','kcal')}${bar('💧 Hydratation',state.water,1500,'#4cb6e8','ml')}${bar('🌙 Éveil',state.alert,17,'#a997ee','h',2)}<p class="small">Sommeil requis : ${fmtMin(sleepNeed())} · Réveil hypothétique : ${clock(now()+sleepNeed()*60000)}</p><p class="small">Régénération passive : ${regen().toFixed(2)} énergie/h · Compétences actives : ${activeCost().toFixed(2)} énergie/h</p></section>`}
 if(simpleMode()){h+=`<section class="card"><div class="line"><h2>🌙 Éveil</h2>${nicotineUI()}</div>${bar('🌙 Éveil',state.alert,17,'#a997ee','h',2)}<p class="small">Sommeil requis : ${fmtMin(sleepNeed())} · Réveil hypothétique : ${clock(now()+sleepNeed()*60000)}</p></section>`;}
 if(prepaidMode()){
