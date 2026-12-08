@@ -638,7 +638,7 @@ function simpleWasteClick(b){
  if(action==='start'){
   if(state.sleeping){alert('Mets le sommeil en pause.');return;}
   if(Object.values(state.skills).some(v=>v.running)){alert('Arrête la compétence déjà en cours.');return;}
-  if(credit('hygiene')<=1e-8){alert('Crédit Hygiène insuffisant.');return;}
+  if(credit('hygiene')+1e-8<15){alert('Il faut 15 minutes de crédit Hygiène.');return;}
   if(!deckStart('hygiene')){alert('Impossible de lancer Hygiène.');return;}
   state.simpleHygieneActive=key;simpleOpportunityExpanded=key;
  }else if(action==='done'&&s.running&&state.simpleHygieneActive===key){
@@ -688,12 +688,12 @@ function simpleOpportunitiesUI(){
  if(!simpleMode())return '';
  const d=simpleRandoDeck(),c=credit('rando');
  const readyPlan=!d.planned&&(c>=15||d.planning);
- const readyExplore=!!d.planned&&c+1e-8>=d.planned.estimate/60;
+ const readyExplore=!!d.planned&&c+1e-8>=Math.max(15,d.planned.estimate/60);
  const key=readyPlan?'plan':readyExplore?'explore':null;
  const expanded=key&&(simpleOpportunityExpanded===key||!!d.planning);
  const title=readyPlan?'🗺️ Planifier la prochaine expédition':'🥾 Il est temps d’explorer';
- const hygienic=simpleHygieneOpportunities();
- const wastes=simpleWasteOpportunities();
+ const hygienic=credit('hygiene')+1e-8>=15?simpleHygieneOpportunities():simpleHygieneOpportunities().filter(o=>state.simpleHygieneActive===o.key);
+ const wastes=credit('hygiene')+1e-8>=15?simpleWasteOpportunities():simpleWasteOpportunities().filter(o=>state.simpleHygieneActive===o.key);
  const sportReady=simpleSportReady();
  const cookingReady=simpleCookingReady();
  const daily=SIMPLE_DAILY_SKILLS.filter(([id])=>simpleDailyReady(id));
@@ -723,7 +723,7 @@ function simpleOpportunitiesUI(){
  return `<section class="card" id="simple-opportunities"><div class="line"><h2>🃏 Opportunités</h2><span class="small">${count?count+' disponible'+(count>1?'s':''):'Aucune disponible'}</span></div>${rando}${sportCard}${cookingCard}${dailyCards}${cleaning}${wasteCards}${!count?'<p class="small">Aucune opportunité disponible pour le moment.</p>':''}</section>`;
 }
 function simpleSportReady(){
- if(!simpleMode()||state.training||state.sleeping||credit('sport')+1e-8<13.5)return false;
+ if(!simpleMode()||state.training||state.sleeping||credit('sport')+1e-8<15)return false;
  const cycle=state.simpleSportCycle||0;
  return state.simpleSportUsedCycle!==cycle;
 }
@@ -756,7 +756,7 @@ function simpleHygieneClick(b){
  if(action==='start'){
   if(state.sleeping){alert('Mets le sommeil en pause.');return;}
   if(Object.values(state.skills).some(v=>v.running)){alert('Arrête la compétence déjà en cours.');return;}
-  if(credit('hygiene')<=1e-8){alert('Crédit Hygiène insuffisant pour commencer.');return;}
+  if(credit('hygiene')+1e-8<15){alert('Il faut 15 minutes de crédit Hygiène.');return;}
   if(!deckStart('hygiene')){alert('Impossible de lancer le chronomètre Hygiène.');return;}
   state.simpleHygieneActive=key;simpleOpportunityExpanded=key;
  }else if(action==='done'){
