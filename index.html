@@ -700,9 +700,10 @@ function simpleNextOpportunityUI(){
   for(const [id,name] of Object.entries(wasteNames)){const a=waste()[id];if(a&&state.simpleHygieneActive!=='waste-'+id&&(wasteFraction(a)>1e-8||credit('hygiene')<1))add(name,Math.max(0,(a.last+168*3600000-t)/60000),wait('hygiene',1));}
  }
  const work=Number(state.simpleWorkTarget)||0;if(work>t)add('🪨 Aller bosser',(work-t)/60000);
+ const n=nicotine();
+ add('🚬 Prochain crédit cigarette',Math.max(0,(n.next-t)/60000));
  items.sort((a,b)=>a.delay-b.delay);
- const n=nicotine(),smokeCard=`<div class="note"><strong>🚬 Suivi des cigarettes</strong><p class="small">Unités restantes : ${n.stock} · prochain crédit dans ${fmtClock(Math.max(0,(n.next-now())/60000))} (${new Date(n.next).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})})</p><button data-nicotine="1" ${n.stock?'':'disabled'}>Enregistrer une cigarette fumée</button></div>`;
- return `<div class="note" style="border:1px solid #6c9dd5;margin-top:14px"><strong>⏳ Opportunités à venir</strong>${items.map(x=>`<div class="note"><strong>${esc(x.name)}</strong><div class="clock">${fmtClock(x.delay)}</div><div class="small">${new Date(t+x.delay*60000).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})}${x.paused?' · Recharge suspendue, estimation après arrêt':''}</div></div>`).join('')||'<p class="small">Aucune nouvelle apparition prévisible.</p>'}${smokeCard}<p class="small">Horaires estimés selon les conditions actuelles.</p></div>`;
+ return `<div class="note" style="border:1px solid #6c9dd5;margin-top:14px"><strong>⏳ Opportunités à venir</strong>${items.map(x=>`<div class="note"><strong>${esc(x.name)}</strong><div class="clock">${fmtClock(x.delay)}</div><div class="small">${new Date(t+x.delay*60000).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})}${x.paused?' · Recharge suspendue, estimation après arrêt':''}</div></div>`).join('')||'<p class="small">Aucune nouvelle apparition prévisible.</p>'}<p class="small">Horaires estimés selon les conditions actuelles.</p></div>`;
 }
 function simpleOpportunitiesUI(){
  if(!simpleMode())return '';
