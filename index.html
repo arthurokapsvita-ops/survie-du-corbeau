@@ -79,10 +79,9 @@ function migrateReserves(){
  }
  for(const sk of Object.values(state.skills))sk.reserve=clamp(finite(sk.reserve,0),0,sk.level);
 }
-// Récupération proportionnelle à l’éveil écoulé.
-function simpleDayMaximum(timestamp=now()){return ((new Date(timestamp).getDay()+6)%7+1)*0.5;}
-function simpleAwakeCoefficient(alert=state.alert,timestamp=now()){return simpleDayMaximum(timestamp)*clamp((17-alert)/17,0,1);}
-function simpleNextMidnight(timestamp){const d=new Date(timestamp);d.setHours(24,0,0,0);return d.getTime();}
+// Coefficient permanent par pourcentage entier de réserve globale épuisée.
+function simpleGlobalReserve(){let capacity=0,remaining=0;for(const sk of Object.values(state.skills)){capacity+=sk.level;remaining+=clamp(finite(sk.reserve,0),0,sk.level);}return {capacity,remaining,ratio:capacity?clamp(remaining/capacity,0,1):1};}
+function simpleReserveCoefficient(){return 0.035*Math.floor((1-simpleGlobalReserve().ratio)*100+1e-8);}
 function advanceSimpleWipe(d,practicing,coefficient){
  if(!simpleMode())return;
  const w=simpleWipe();
@@ -94,11 +93,12 @@ function advanceSimpleWipe(d,practicing,coefficient){
 function simpleWipePanel(){
  const w=simpleWipe();
  const practicing=Object.values(state.skills).some(s=>s.running);
+ const global=simpleGlobalReserve();
  return `<section class="card"><h2>☕ Pauses</h2>
 
- <p class="small">Éveil écoulé : ${clamp(17-state.alert,0,17).toFixed(2)} h / 17 h · coefficient ×${simpleAwakeCoefficient().toFixed(3)} / ×${simpleDayMaximum().toFixed(1)} · ${new Date(now()).toLocaleDateString('fr-FR',{weekday:'long'})}</p>
+ <div class="line"><strong>Réserve globale</strong><span>${(global.ratio*100).toFixed(2)} %</span></div><div class="bar"><div class="fill" style="width:${global.ratio*100}%;background:#529b79"></div></div><p class="small">Coefficient ×${simpleReserveCoefficient().toFixed(3)} / ×3,5</p>
  <div class="note"><div class="small">Réserve de pauses cumulable</div><div class="number">${fmtClock(w.rest)}</div><button class="${w.restRunning?'danger':'primary'}" data-simple-wipe="rest" ${state.sleeping||practicing||w.rest<=0?'disabled':''}>${w.restRunning?'⏸ Suspendre la pause':'▶ Démarrer / reprendre la pause'}</button></div>
- <p class="small">Chaque minute de pratique génère des minutes de récupération selon l’éveil et le jour (maximum ×0,5 le lundi, puis +0,5 par jour jusqu’à ×3,5 le dimanche). Le solde est conservé sans limite. Sommeil et pratique suspendent le compteur.</p>
+ <p class="small">Chaque minute de pratique génère des minutes de récupération selon la réserve globale épuisée (×0,035 par palier de 1 %, maximum ×3,5 tous les jours). Le solde est conservé sans limite. Sommeil et pratique suspendent le compteur.</p>
 </section>`;
 }
 function advanceBreak(minutes){if(simpleMode())return;let b=breakData(),change=state.sleeping||b.running?minutes:-minutes;b.elapsed=(b.elapsed||0)+change;let whole=b.elapsed>=0?Math.floor(b.elapsed+1e-9):Math.ceil(b.elapsed-1e-9);b.elapsed-=whole;b.xp+=whole;while(b.xp>=b.level+1){b.xp-=b.level+1;b.level++;}while(b.xp<0&&b.level>1){b.level--;b.xp+=b.level+1;}if(b.level===1&&b.xp<0){b.xp=0;b.elapsed=Math.max(0,b.elapsed);}}
@@ -453,9 +453,14 @@ if(!preview&&simpleMode()&&state.simpleDailyActive){
  else {const left=Math.max(0,(a.id==='montage'?30:15)-(a.elapsed||0));if(left<=1e-8){sk.running=false;state.simpleDailyActive=null;}else d=Math.min(d,left);}
 }
 let wasPracticing=Object.values(state.skills).some(skill=>skill.running);
-// Découper à minuit pour appliquer le coefficient du jour réellement pratiqué.
-if(simpleMode())d=Math.min(d,Math.max(1e-8,(simpleNextMidnight(cursor)-cursor)/60000));
-let awakeCoef=simpleMode()?simpleAwakeCoefficient(state.alert-d/120,cursor+d*30000):0;
+// Découper la pratique au prochain palier de réserve globale.
+let awakeCoef=0;
+if(simpleMode()){
+ const g=simpleGlobalReserve(),rate=Object.values(state.skills).filter(sk=>sk.running&&sk.reserve>0).length;
+ const depleted=(1-g.ratio)*100,step=Math.floor(depleted+1e-8);
+ awakeCoef=step*0.035;
+ if(rate&&step<100){const until=(step+1-depleted)*g.capacity/(100*rate);if(until>1e-8)d=Math.min(d,until);}
+}
 let r0=regen(),c0=activeCost();let cEnd=Object.entries(state.skills).reduce((sum,[id,s])=>sum+(s.running&&!prepaidMode()?Math.max(0,5*(1-(s.reserve-d)/s.level)):0),0);
 state.food-=2000*d/1440;state.water-=1500*d/1440;
 if(state.sleeping){const previousAlert=state.alert;state.alert=Math.min(17,state.alert+17*d/420);if(!preview&&previousAlert<17-1e-8&&state.alert>=17-1e-8){state.simpleSportCycle=(state.simpleSportCycle||0)+1;}}else state.alert-=d/60;
