@@ -1,5 +1,5 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c25"><title>Survie du Corbeau — Essentiel</title><style>:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101c25;color:#ecf4f4}*{box-sizing:border-box}body{max-width:760px;margin:auto;padding:20px 14px 90px}h1{font-size:1.75rem;margin-bottom:3px}p,small{color:#aabdc7}.card{background:#1b2c37;border:1px solid #37505e;border-radius:17px;padding:15px;margin:12px 0}.head,.line{display:flex;justify-content:space-between;align-items:center;gap:12px}.head strong{font-size:1.1rem}.pill{font-size:.8rem;color:#c6d9df}.bar{height:12px;border-radius:15px;background:#0b151c;overflow:hidden;margin:12px 0 7px}.fill{height:100%;background:#40b69e;transition:width .25s}button{border:0;border-radius:11px;padding:11px 15px;background:#3cb79e;color:#061a19;font-weight:750;cursor:pointer}button.stop{background:#e2a76e}button:disabled{opacity:.35;cursor:not-allowed}.note{font-size:.86rem}header .card{margin-top:20px}footer{margin-top:24px}.secondary{background:#314856;color:#e5f1f5}#notice{color:#e8c78b}</style></head><body><header><h1>🐦‍⬛ Survie du Corbeau</h1><p>Essentiel · Compétences, réserves et pause.</p><div class="card"><div class="head"><strong id="status">Au repos</strong><span id="clock"></span></div><p class="note">Réserves réelles : recharge au repos. Budget pratiquable fixé chaque jour à 00h00. Pause gagne du temps pendant la pratique grâce aux compétences épuisées. Son taux se cumule jusqu'au lundi.</p><div class="line"><span id="total"></span><span id="notice"></span></div></div></header><main id="skills"></main><footer><button class="secondary" id="export">Exporter la sauvegarde</button> <button class="secondary" id="import">Importer</button><input id="file" type="file" accept="application/json,.json" hidden><p class="note">La progression existante est importée automatiquement depuis cette application sur le même navigateur et la même origine, si elle est accessible. Le budget de pratique est figé chaque jour à minuit. Cette version utilise une sauvegarde séparée et conserve les données précédentes.</p></footer><script>
-(()=>{'use strict';const KEY='corbeau-essentiel-v7',PREV='corbeau-essentiel-v6',PREV3='corbeau-essentiel-v5',PREV2='corbeau-essentiel-v2',OLD='corbeau-survie-v03';const specs=[['sport','🦁','Callisthénie',20],['rando','🏹','Randonnée',68],['hygiene','🧹','Hygiène',28],['cuisine','🍲','Cuisine',27],['montage','🎬','Montage vidéo',43],['drone','🪽','Drone',18],['travail','🪨','Travail alimentaire',480],['russe','📚','Parler russe',12],['admin','🗒️','Administratif',9]];const $=s=>document.querySelector(s),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),safe=(n,d)=>Number.isFinite(+n)?+n:d;const defaults=()=>({version:1,updated:Date.now(),skills:Object.fromEntries(specs.map(([id,,,lv])=>[id,{level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0}]))});function fromOld(){let s=defaults();try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(old&&old.skills){for(const [id,,,lv] of specs){const x=old.skills[id];if(x){const level=Math.max(1,Math.floor(safe(x.level,lv)));s.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:id==='travail'?level:0,running:false,fraction:0};}}}}catch{}return s;}let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(PREV)||'null')||JSON.parse(localStorage.getItem(PREV3)||'null')||JSON.parse(localStorage.getItem(PREV2)||'null')||fromOld()}catch{state=fromOld()}if(!state.skills)state=fromOld();for(const [id,,,lv] of specs)if(!state.skills[id])state.skills[id]={level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0};const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};const mondayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getTime()};
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c25"><title>Survie du Corbeau — Essentiel</title><style>:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101c25;color:#ecf4f4}*{box-sizing:border-box}body{max-width:760px;margin:auto;padding:20px 14px 90px}h1{font-size:1.75rem;margin-bottom:3px}p,small{color:#aabdc7}.card{background:#1b2c37;border:1px solid #37505e;border-radius:17px;padding:15px;margin:12px 0}.head,.line{display:flex;justify-content:space-between;align-items:center;gap:12px}.head strong{font-size:1.1rem}.pill{font-size:.8rem;color:#c6d9df}.bar{height:12px;border-radius:15px;background:#0b151c;overflow:hidden;margin:12px 0 7px}.fill{height:100%;background:#40b69e;transition:width .25s}button{border:0;border-radius:11px;padding:11px 15px;background:#3cb79e;color:#061a19;font-weight:750;cursor:pointer}button.stop{background:#e2a76e}button:disabled{opacity:.35;cursor:not-allowed}.note{font-size:.86rem}header .card{margin-top:20px}footer{margin-top:24px}.secondary{background:#314856;color:#e5f1f5}#notice{color:#e8c78b}</style></head><body><header><h1>🐦‍⬛ Survie du Corbeau</h1><p>Essentiel · Compétences, réserves et pause.</p><div class="card"><div class="head"><strong id="status">Au repos</strong><span id="clock"></span></div><p class="note">Réserves réelles : recharge au repos. Les compétences restent visibles et sont classées par réserve disponible décroissante. Pause gagne du temps pendant la pratique à chaque épuisement de réserve, sans limite quotidienne. Son taux se cumule jusqu'au lundi.</p><div class="line"><span id="total"></span><span id="notice"></span></div></div></header><main id="skills"></main><footer><button class="secondary" id="export">Exporter la sauvegarde</button> <button class="secondary" id="import">Importer</button><input id="file" type="file" accept="application/json,.json" hidden><p class="note">La progression existante est importée automatiquement depuis cette application sur le même navigateur et la même origine, si elle est accessible. Cette version utilise une sauvegarde séparée et conserve les données précédentes.</p></footer><script>
+(()=>{'use strict';const KEY='corbeau-essentiel-v9',PREV='corbeau-essentiel-v8',PREV7='corbeau-essentiel-v7',PREV6='corbeau-essentiel-v6',PREV3='corbeau-essentiel-v5',PREV2='corbeau-essentiel-v2',OLD='corbeau-survie-v03';const specs=[['sport','🦁','Callisthénie',20],['rando','🏹','Randonnée',68],['hygiene','🧹','Hygiène',28],['cuisine','🍲','Cuisine',27],['montage','🎬','Montage vidéo',43],['drone','🪽','Drone',18],['travail','🪨','Travail alimentaire',480],['russe','📚','Parler russe',12],['admin','🗒️','Administratif',9]];const $=s=>document.querySelector(s),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),safe=(n,d)=>Number.isFinite(+n)?+n:d;const defaults=()=>({version:1,updated:Date.now(),skills:Object.fromEntries(specs.map(([id,,,lv])=>[id,{level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0}]))});function fromOld(){let s=defaults();try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(old&&old.skills){for(const [id,,,lv] of specs){const x=old.skills[id];if(x){const level=Math.max(1,Math.floor(safe(x.level,lv)));s.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:id==='travail'?level:0,running:false,fraction:0};}}}}catch{}return s;}let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(PREV)||'null')||JSON.parse(localStorage.getItem(PREV7)||'null')||JSON.parse(localStorage.getItem(PREV6)||'null')||JSON.parse(localStorage.getItem(PREV3)||'null')||JSON.parse(localStorage.getItem(PREV2)||'null')||fromOld()}catch{state=fromOld()}if(!state.skills)state=fromOld();for(const [id,,,lv] of specs)if(!state.skills[id])state.skills[id]={level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0};const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};const mondayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getTime()};
 // Pause : réserve illimitée, sans niveau ni XP. Migrer les minutes existantes.
 if(!state.hiddenDay||typeof state.hiddenDay!=='object')state.hiddenDay={};
 if(!state.pause)state.pause={reserve:0,running:false};
@@ -11,55 +11,44 @@ if(!state.pauseWeekly || !Number.isFinite(+state.pauseWeekly.rate)){
 }else{
  state.pauseWeekly.rate=Math.max(0,safe(state.pauseWeekly.rate,0));
 }
-// Budget de pratique journalier, distinct de la réserve réelle.
-if(!state.daily||typeof state.daily!=='object')state.daily={day:dayStart(Date.now()),budget:{}};
-if(!state.daily.budget||typeof state.daily.budget!=='object')state.daily.budget={};
-for(const [id] of specs)if(!Number.isFinite(+state.daily.budget[id]))state.daily.budget[id]=Math.max(0,state.skills[id].reserve);
-// Déblocage exceptionnel, une seule fois pour cette version : les neuf compétences réapparaissent.
-// Ne pas réinitialiser leurs réserves réelles, leurs niveaux ou leurs XP.
-if(!state.oneTimeRevealV4){
- state.hiddenDay={};
- state.daily={day:dayStart(Date.now()),budget:Object.fromEntries(specs.map(([id])=>[id,Math.max(0,Math.min(state.skills[id].level,safe(state.skills[id].reserve,0)))]))};
- state.oneTimeRevealV4=true;
-}
+// Migration : le budget quotidien disparaît, la réserve réelle reste intacte.
+// hiddenDay sert uniquement à mémoriser les transmissions déjà effectuées aujourd'hui.
+if(!state.daily||typeof state.daily!=='object')state.daily={day:dayStart(Date.now())};
 function rollover(day){
-  // Nouveau jour : Pause repart à zéro ; le taux hérité est conservé jusqu'au lundi.
   state.pause.reserve=0;state.pause.running=false;
-  state.daily={day,budget:Object.fromEntries(specs.map(([id])=>[id,Math.max(0,state.skills[id].reserve)]))};
+  state.daily={day};
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 
 function inheritedRate(){return Math.max(0,safe(state.pauseWeekly.rate,0));}
 function exhaustSkill(id){
- if(state.hiddenDay[id]!==state.daily.day){
-  state.hiddenDay[id]=state.daily.day;
-  state.pauseWeekly.rate+=state.skills[id].level/24;
- }
+ // Chaque nouvel épuisement ajoute le taux, même plusieurs fois dans la journée.
+ state.hiddenDay[id]=state.daily.day;
+ state.pauseWeekly.rate+=state.skills[id].level/24;
 }
 function advance(minutes){
  if(minutes<=0)return;
  let remaining=minutes,guard=0;
  while(remaining>1e-9&&guard++<50){
-  const active=specs.filter(([id])=>state.skills[id].running&&state.skills[id].reserve>1e-8&&state.daily.budget[id]>1e-8);
+  const active=specs.filter(([id])=>state.skills[id].running&&state.skills[id].reserve>1e-8);
   const p=state.pause;
   if(active.length){
    p.running=false;
    // Segmenter à la prochaine compétence épuisée : son taux est transmis à Pause immédiatement.
-   const step=Math.min(remaining,...active.map(([id])=>Math.min(state.skills[id].reserve,state.daily.budget[id])));
+   const step=Math.min(remaining,...active.map(([id])=>state.skills[id].reserve));
    const rate=inheritedRate();
    p.reserve+=rate*step/60;
    for(const [id] of active){
     const sk=state.skills[id];sk.reserve=Math.max(0,sk.reserve-step);
-    state.daily.budget[id]=Math.max(0,state.daily.budget[id]-step);
     const gain=step+safe(sk.fraction,0),whole=Math.floor(gain+1e-8);
     sk.fraction=gain-whole;sk.xp+=whole;
     while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++}
-    if(sk.reserve<=1e-8||state.daily.budget[id]<=1e-8){
+    if(sk.reserve<=1e-8){
      sk.running=false;exhaustSkill(id);
     }
    }
    remaining-=step;
-   if(!specs.some(([id])=>state.hiddenDay[id]!==state.daily.day&&state.daily.budget[id]>0))p.running=false;
+   
   }else{
    // Aucune compétence active : les réserves réelles récupèrent, même celles des compétences masquées.
    for(const sk of Object.values(state.skills))sk.reserve=Math.min(sk.level,Math.max(0,sk.reserve)+sk.level*remaining/1440);
@@ -71,7 +60,7 @@ function advance(minutes){
 function update(){
  const now=Date.now();let from=clamp(safe(state.updated,now),now-525600*60000,now);
  // An older save may not have had a daily practice budget.
- if(!state.daily||!state.daily.budget)rollover(dayStart(from));
+ if(!state.daily||!Number.isFinite(state.daily.day))state.daily={day:dayStart(from)};
  let guard=0;
  while(from<now&&guard++<400){
   const nextDay=dayStart(from)+86400000;
@@ -86,7 +75,23 @@ function update(){
  }
  state.updated=now;save();
 }
-function fmt(n){const sec=Math.max(0,Math.floor(n*60));return `${Math.floor(sec/3600)}h ${String(Math.floor(sec%3600/60)).padStart(2,'0')}m ${String(sec%60).padStart(2,'0')}s`;}function render(){update();const today=dayStart(Date.now());const active=specs.filter(([id])=>state.skills[id].running).map(([, ,name])=>name);$('#status').textContent=active.length?'▶ Pratique : '+active.join(', '):'🌱 Repos · régénération active';$('#clock').textContent=new Date().toLocaleTimeString('fr-FR');$('#total').textContent=(specs.length+1)+' compétences';const available=specs.some(([id])=>state.hiddenDay[id]!==today&&safe(state.daily.budget[id],0)>0);$('#skills').innerHTML=specs.filter(([id])=>state.hiddenDay[id]!==today).map(([id,emoji,name])=>{const s=state.skills[id],budget=Math.max(0,safe(state.daily.budget[id],0)),p=clamp(100*s.reserve/s.level,0,100);return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>Pratiquable : ${fmt(budget)} / ${fmt(s.level)}</span><span>${p.toFixed(1)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':'Réserve réelle : '+fmt(s.reserve)}</span></div><button data-id="${id}" ${!s.running&&budget<=0?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button></section>`}).join('')+((available||state.pause.running)?(()=>{const p=state.pause,rate=inheritedRate();return `<section class="card"><div class="head"><strong>☕ Pause</strong><span class="pill">Sans plafond</span></div><div class="line note"><span>Réserve : ${fmt(p.reserve)}</span><span>+${rate.toFixed(2)} min/h</span></div><div class="bar"><div class="fill" style="width:${Math.min(100,p.reserve/60*100)}%"></div></div><div class="line note"><span>${p.running?'En pause':active.length?'Génération pendant la pratique':'Génération arrêtée'}</span><span>${specs.filter(([id])=>state.hiddenDay[id]===today).length} compétences épuisées</span></div><button data-pause="1" class="${p.running?'stop':''}" ${!p.running&&(p.reserve<=0||active.length)?'disabled':''}>${p.running?'⏸ Arrêter':'▶ Prendre une pause'}</button><p class="note">Taux cumulé des compétences épuisées · remise à zéro du taux le lundi à minuit · réserve illimitée</p></section>`})():'')}
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;update();const s=state.skills[b.dataset.id];if(!s||state.hiddenDay[b.dataset.id]===dayStart(Date.now()))return;s.running=!s.running&&s.reserve>0&&state.daily.budget[b.dataset.id]>0;if(s.running){state.pause.running=false}save();render()});document.addEventListener('click',e=>{if(!e.target.closest('button[data-pause]'))return;update();const p=state.pause;const busy=Object.values(state.skills).some(s=>s.running);const today=dayStart(Date.now());const available=specs.some(([id])=>state.hiddenDay[id]!==today&&safe(state.daily.budget[id],0)>0);if(!available&&!p.running)return;p.running=!p.running&&!busy&&p.reserve>0;save();render()});$('#export').onclick=()=>{update();const a=document.createElement('a'),blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='survie-corbeau-essentiel-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#import').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.skills||typeof o.skills!=='object')throw Error('Format non reconnu');if(!confirm('Importer cette sauvegarde ? Cela remplacera les données de cette version uniquement.'))return;for(const [id,,,lv] of specs){const x=o.skills[id]||{},level=Math.max(1,Math.floor(safe(x.level,lv)));state.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:clamp(safe(x.reserve,0),0,level),running:false,fraction:0}}state.pause={reserve:Math.max(0,safe(o.pause?.reserve,0)),running:false};
-state.pauseWeekly=o.pauseWeekly&&Number.isFinite(+o.pauseWeekly.rate)?{week:mondayStart(Date.now()),rate:Math.max(0,+o.pauseWeekly.rate)}:{week:mondayStart(Date.now()),rate:specs.reduce((sum,[id])=>sum+state.skills[id].level/24,0)*5};state.hiddenDay=(o.hiddenDay&&typeof o.hiddenDay==='object')?o.hiddenDay:{};state.daily={day:dayStart(Date.now()),budget:Object.fromEntries(specs.map(([id])=>[id,Math.max(0,Math.min(state.skills[id].reserve,safe(o.daily?.budget?.[id],state.skills[id].reserve)))]))};state.oneTimeRevealV4=true;state.updated=Date.now();save();render();$('#notice').textContent='Sauvegarde importée'}catch(err){alert('Import impossible : '+err.message)}e.target.value=''};render();setInterval(render,1000);})();
+function fmt(n){const sec=Math.max(0,Math.floor(n*60));return `${Math.floor(sec/3600)}h ${String(Math.floor(sec%3600/60)).padStart(2,'0')}m ${String(sec%60).padStart(2,'0')}s`;}
+function render(){
+ update();const today=dayStart(Date.now());
+ const active=specs.filter(([id])=>state.skills[id].running).map(([, ,name])=>name);
+ $('#status').textContent=active.length?'▶ Pratique : '+active.join(', '):'🌱 Repos · régénération active';
+ $('#clock').textContent=new Date().toLocaleTimeString('fr-FR');
+ $('#total').textContent=(specs.length+1)+' compétences';
+ const available=specs.some(([id])=>state.skills[id].reserve>1e-8);
+ const ordered=[...specs].sort((a,b)=>state.skills[b[0]].reserve-state.skills[a[0]].reserve);
+ $('#skills').innerHTML=ordered.map(([id,emoji,name])=>{
+  const s=state.skills[id],p=clamp(100*s.reserve/s.level,0,100);
+  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>Réserve : ${fmt(s.reserve)} / ${fmt(s.level)}</span><span>${p.toFixed(1)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':'Recharge : '+(s.level/24).toFixed(2)+' min/h'}</span></div><button data-id="${id}" ${!s.running&&s.reserve<=1e-8?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button></section>`;
+ }).join('')+((available||state.pause.running)?(()=>{
+  const p=state.pause,rate=inheritedRate();
+  return `<section class="card"><div class="head"><strong>☕ Pause</strong><span class="pill">Sans plafond</span></div><div class="line note"><span>Réserve : ${fmt(p.reserve)}</span><span>+${rate.toFixed(2)} min/h</span></div><div class="bar"><div class="fill" style="width:${Math.min(100,p.reserve/60*100)}%"></div></div><div class="line note"><span>${p.running?'En pause':active.length?'Génération pendant la pratique':'Génération arrêtée'}</span><span>Chaque épuisement augmente le taux</span></div><button data-pause="1" class="${p.running?'stop':''}" ${!p.running&&(p.reserve<=0||active.length)?'disabled':''}>${p.running?'⏸ Arrêter':'▶ Prendre une pause'}</button><p class="note">Taux cumulé des compétences épuisées · remise à zéro du taux le lundi à minuit · réserve illimitée</p></section>`;
+ })():'');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;update();const s=state.skills[b.dataset.id];if(!s)return;s.running=!s.running&&s.reserve>0;if(s.running){state.pause.running=false}save();render()});document.addEventListener('click',e=>{if(!e.target.closest('button[data-pause]'))return;update();const p=state.pause;const busy=Object.values(state.skills).some(s=>s.running);const today=dayStart(Date.now());const available=specs.some(([id])=>state.skills[id].reserve>1e-8);if(!available&&!p.running)return;p.running=!p.running&&!busy&&p.reserve>0;save();render()});$('#export').onclick=()=>{update();const a=document.createElement('a'),blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='survie-corbeau-essentiel-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#import').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.skills||typeof o.skills!=='object')throw Error('Format non reconnu');if(!confirm('Importer cette sauvegarde ? Cela remplacera les données de cette version uniquement.'))return;for(const [id,,,lv] of specs){const x=o.skills[id]||{},level=Math.max(1,Math.floor(safe(x.level,lv)));state.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:clamp(safe(x.reserve,0),0,level),running:false,fraction:0}}state.pause={reserve:Math.max(0,safe(o.pause?.reserve,0)),running:false};
+state.pauseWeekly=o.pauseWeekly&&Number.isFinite(+o.pauseWeekly.rate)?{week:mondayStart(Date.now()),rate:Math.max(0,+o.pauseWeekly.rate)}:{week:mondayStart(Date.now()),rate:specs.reduce((sum,[id])=>sum+state.skills[id].level/24,0)*5};state.hiddenDay=(o.hiddenDay&&typeof o.hiddenDay==='object')?o.hiddenDay:{};state.daily={day:dayStart(Date.now())};state.oneTimeRevealV4=true;state.updated=Date.now();save();render();$('#notice').textContent='Sauvegarde importée'}catch(err){alert('Import impossible : '+err.message)}e.target.value=''};render();setInterval(render,1000);})();
 </script></body></html>
