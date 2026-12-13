@@ -148,15 +148,19 @@ function initCycle(){
  state.cycle.index=clamp(state.cycle.index,0,cycleList.length);
  if(state.cycle.index<cycleList.length&&!state.cycle.targets){
   state.cycle.targets=Object.fromEntries(cycleList[state.cycle.index].ids.map(id=>[id,state.skills[id].reserve]));
+  state.cycle.completed={};
  }
 }
 function advanceCycle(){
  initCycle();
  // Une étape par mise à jour : les compétences doivent avoir épuisé la réserve présente à l'apparition.
  const c=cycleList[state.cycle.index];if(!c)return;
- const empty=c.ids.every(id=>state.skills[id].reserve<=1e-8 || state.cycle.targets[id]<=1e-8);
+ if(!state.cycle.completed)state.cycle.completed={};
+ for(const id of c.ids){if(state.skills[id].reserve<=1e-8 || (state.cycle.targets[id]??0)<=1e-8)state.cycle.completed[id]=true}
+ const empty=c.ids.every(id=>state.cycle.completed[id]);
  if(empty&&state.pause.reserve<=1e-8&&!state.pause.running){
   state.cycle.index++;
+  state.cycle.completed={};
   state.cycle.targets=state.cycle.index<cycleList.length?Object.fromEntries(cycleList[state.cycle.index].ids.map(id=>[id,state.skills[id].reserve])):null;
  }
 }
@@ -172,7 +176,7 @@ function render(){
  // Les cycles sont indépendants de l'éveil. Chaque réserve est figée à son apparition.
  const current=cycleList[state.cycle.index];
  const targets=state.cycle.targets||{};
- const skillsDone=current?current.ids.every(id=>state.skills[id].reserve<=1e-8 || targets[id]<=1e-8):true;
+ const skillsDone=current?current.ids.every(id=>state.cycle.completed?.[id]):true;
  const pauseDone=state.pause.reserve<=1e-8;
  $('#cycle-name').textContent=current?current.name:'Tous les cycles terminés';
  $('#cycle-next').textContent=current?(skillsDone?(pauseDone?'Terminé':'Vider Pause'):'Vider les réserves'):'Fin des cycles';
@@ -181,7 +185,9 @@ function render(){
   $('#cycle-rows').innerHTML=cycleList.map((item,i)=>`<div class="cycle-row"><span>${i+1}. ${item.name}${i===state.cycle.index?' · actuel':''}</span><div class="cycle-controls"><button type="button" class="secondary" data-move="up" data-pos="${i}" ${i<=state.cycle.index+1?'disabled':''} aria-label="Monter ${item.name}">↑</button><button type="button" class="secondary" data-move="down" data-pos="${i}" ${i<=state.cycle.index||i===cycleList.length-1?'disabled':''} aria-label="Descendre ${item.name}">↓</button></div></div>`).join('');
  }
 
- const visibleIds=new Set(['travail',...(current?.ids||[]),...specs.filter(([id])=>state.skills[id].running).map(([id])=>id)]);
+ // Une compétence de cycle disparaît dès que sa réserve a été vidée.
+ // Elle ne réapparaît pas pendant la recharge : seul le cycle suivant la débloque.
+ const visibleIds=new Set(['travail',...(current?.ids||[]).filter(id=>!state.cycle.completed?.[id]),...specs.filter(([id])=>state.skills[id].running).map(([id])=>id)]);
  const ordered=specs.filter(([id])=>visibleIds.has(id)).sort((a,b)=>{if(a[0]==='travail')return -1;if(b[0]==='travail')return 1;const sa=state.skills[a[0]],sb=state.skills[b[0]];return (sb.reserve/sb.level)-(sa.reserve/sa.level)});
  $('#skills').innerHTML=ordered.map(([id,emoji,name])=>{
   const s=state.skills[id],budget=s.reserve,p=clamp(100*budget/s.level,0,100);
