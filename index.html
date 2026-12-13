@@ -91,7 +91,15 @@ function advance(minutes){
     const gain=step+safe(sk.fraction,0),whole=Math.floor(gain+1e-8);
     sk.fraction=gain-whole;sk.xp+=whole;
     while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++}
-    if(sk.reserve<=1e-8){sk.reserve=0;sk.running=false}
+    if(sk.reserve<=1e-8){
+     sk.reserve=0;sk.running=false;
+     // Mémoriser immédiatement la fin du cycle, avant toute régénération.
+     const currentCycle=cycleList?.[state.cycle?.index];
+     if(currentCycle?.ids.includes(id)){
+      if(!state.cycle.completed)state.cycle.completed={};
+      state.cycle.completed[id]=true;
+     }
+    }
    }
    remaining-=step;
   }else{
@@ -116,7 +124,10 @@ function update(){
   const nextDay=dayStart(from)+86400000;
   const end=Math.min(now,nextDay);
   if(state.daily.day!==dayStart(from))rollover(dayStart(from));
-  refreshWeek(from);advance((end-from)/60000);
+  refreshWeek(from);
+  // Enregistrer les réserves déjà vides avant de les régénérer.
+  advanceCycle();
+  advance((end-from)/60000);
   // Réserve d’éveil : 17 h consommées en 17 h d’éveil, rechargées en « hours » h de sommeil.
   const deltaH=(end-from)/3600000;
   state.sleep.awakeReserve=clamp(state.sleep.awakeReserve+(state.sleep.sleeping?17*deltaH/state.sleep.hours:-deltaH),0,17);
@@ -156,7 +167,11 @@ function advanceCycle(){
  // Une étape par mise à jour : les compétences doivent avoir épuisé la réserve présente à l'apparition.
  const c=cycleList[state.cycle.index];if(!c)return;
  if(!state.cycle.completed)state.cycle.completed={};
- for(const id of c.ids){if(state.skills[id].reserve<=1e-8 || (state.cycle.targets[id]??0)<=1e-8)state.cycle.completed[id]=true}
+ for(const id of c.ids){
+  // Une réserve affichée à 0 seconde est considérée comme épuisée.
+  // Le statut reste acquis même si la compétence se régénère ensuite.
+  if(state.skills[id].reserve<1/60 || (state.cycle.targets[id]??0)<1/60)state.cycle.completed[id]=true;
+ }
  const empty=c.ids.every(id=>state.cycle.completed[id]);
  if(empty&&state.pause.reserve<=1e-8&&!state.pause.running){
   state.cycle.index++;
