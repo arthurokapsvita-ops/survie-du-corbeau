@@ -72,6 +72,34 @@ state.wipe.active=!!state.wipe.active;
 state.wipe.started=!!state.wipe.started;
 state.pauseRate=Math.max(0,safe(state.pauseRate,0));
 function inheritedRate(){return specs.reduce((sum,[id])=>{const sk=state.skills[id];const level=Math.max(1,safe(sk.level,1));const filled=clamp(safe(sk.reserve,0)/level,0,1);return sum+(level/24)*(1-filled);},0);}
+// Estimation exacte à la seconde près, avec évolution du taux pendant la pratique.
+// La cible concerne 15 nouvelles minutes de Pause, pas la réserve totale.
+function pauseGainFor(id,minutes){
+ const sk=state.skills[id];if(!sk)return 0;
+ let remaining=Math.min(Math.max(0,minutes),sk.reserve),level=sk.level,xp=sk.xp,fraction=safe(sk.fraction,0),reserve=sk.reserve,gain=0;
+ const base=specs.reduce((sum,[other])=>{if(other===id)return sum;const x=state.skills[other];return sum+(Math.max(1,x.level)-clamp(x.reserve,0,x.level))/24},0);
+ while(remaining>1e-9){
+  // Un palier d'une minute au maximum permet de respecter les passages de niveau.
+  const step=Math.min(remaining,1-fraction,1);
+  const r0=base+(level-clamp(reserve,0,level))/24;
+  reserve=Math.max(0,reserve-step);
+  const r1=base+(level-clamp(reserve,0,level))/24;
+  gain+=(r0+r1)*step/120;
+  const earned=step+fraction,whole=Math.floor(earned+1e-8);
+  fraction=earned-whole;xp+=whole;
+  while(xp>=level+1){xp-=level+1;level++}
+  remaining-=step;
+ }
+ return gain;
+}
+function planFifteen(id){
+ const sk=state.skills[id];if(!sk||sk.reserve<=0)return null;
+ const maximum=pauseGainFor(id,sk.reserve);
+ if(maximum<15-1e-7)return {possible:false,maximum};
+ let lo=0,hi=sk.reserve;
+ for(let i=0;i<32;i++){const mid=(lo+hi)/2;if(pauseGainFor(id,mid)>=15)hi=mid;else lo=mid}
+ return {possible:true,minutes:hi,maximum};
+}
 function advance(minutes){
  if(minutes<=0)return;
  let remaining=minutes,guard=0;
@@ -113,6 +141,13 @@ function advance(minutes){
 }
 function update(){
  const now=Date.now();let from=clamp(safe(state.updated,now),now-525600*60000,now);
+ // Stopper automatiquement au temps calculé pour la séance ciblée.
+ const target=state.pauseTarget;
+ if(target&&state.skills[target.id]?.running){
+  const stopAt=Math.min(now,safe(target.stopAt,now));
+  if(stopAt>from){advance((stopAt-from)/60000);state.sleep.awakeReserve=clamp(state.sleep.awakeReserve+(state.sleep.sleeping?17:-1)*(stopAt-from)/3600000/(state.sleep.sleeping?state.sleep.hours:1),0,17);from=stopAt}
+  if(now>=target.stopAt-1){state.skills[target.id].running=false;state.pauseTarget=null}
+ }else if(target)state.pauseTarget=null;
  let guard=0;
  while(from<now&&guard++<400){
   const nextDay=dayStart(from)+86400000;
@@ -227,7 +262,7 @@ function render(){
  const ordered=specs.filter(([id])=>state.wipe.active && (state.skills[id].reserve>1e-8 || state.skills[id].running)).sort((a,b)=>state.skills[b[0]].reserve/state.skills[b[0]].level-state.skills[a[0]].reserve/state.skills[a[0]].level);
  $('#skills').innerHTML=ordered.map(([id,emoji,name])=>{
   const s=state.skills[id],p=clamp(100*s.reserve/s.level,0,100);
-  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>Réserve : ${fmt(s.reserve)} / ${fmt(s.level)}</span><span>${p.toFixed(1)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':'Aucune recharge pendant le Wipe'}</span></div><button data-id="${id}" ${!s.running&&s.reserve<=1e-8?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button></section>`;
+  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>Réserve : ${fmt(s.reserve)} / ${fmt(s.level)}</span><span>${p.toFixed(1)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':'Aucune recharge pendant le Wipe'}</span></div><div class="line" style="gap:8px;flex-wrap:wrap"><button data-id="${id}" ${!s.running&&s.reserve<=1e-8?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button><button class="secondary" data-target="${id}" ${s.running||active.length||state.pause.running||!state.wipe.active||!planFifteen(id)?.possible?'disabled':''}>☕ +15 min</button></div><p class="note">${state.pauseTarget?.id===id?'Objectif +15 min en cours · arrêt automatique dans '+fmt(Math.max(0,(state.pauseTarget.stopAt-Date.now())/60000)):planFifteen(id)?.possible?'Pour gagner 15 min de Pause : '+fmt(planFifteen(id).minutes)+' de pratique': '15 min inatteignables avec cette réserve · gain maximal '+(planFifteen(id)?.maximum||0).toFixed(2)+' min'}</p></section>`;
  }).join('')+(()=>{
   const p=state.pause,rate=inheritedRate();
   return `<section class="card"><div class="head"><strong>☕ Pause</strong><span class="pill">Sans plafond</span></div><div class="line note"><span>Réserve : ${fmt(p.reserve)}</span><span>+${rate.toFixed(3)} min/h</span></div><div class="bar"><div class="fill" style="width:${Math.min(100,p.reserve/60*100)}%"></div></div><div class="line note"><span>${p.running?'En pause':'Recharge uniquement pendant la pratique'}</span><span>Taux selon les réserves vides</span></div><button data-pause="1" class="${p.running?'stop':''}" ${!p.running&&(p.reserve<=0||active.length)?'disabled':''}>${p.running?'⏸ Arrêter':'▶ Prendre une pause'}</button><p class="note">Le taux dépend de la partie vide des neuf réserves. Il ne génère du repos que pendant une pratique. La réserve de Pause doit être vidée pour relancer un Wipe.</p></section>`;
@@ -237,6 +272,7 @@ $('#wipe-start').onclick=()=>{
  update();
  if(state.wipe.active)return;
  if(state.wipe.started && !(specs.every(([id])=>state.skills[id].reserve<=1e-8)&&state.pause.reserve<=1e-8))return;
+ state.pauseTarget=null;
  if(!confirm('Démarrer un nouveau Wipe ? Les neuf réserves seront remplies, la réserve de Pause sera fixée à 60 minutes et son taux recalculé selon les réserves remplies. Les XP et niveaux seront conservés.'))return;
  for(const [id] of specs){const sk=state.skills[id];sk.reserve=sk.level;sk.running=false;}
  state.pause.running=false;
@@ -245,12 +281,12 @@ $('#wipe-start').onclick=()=>{
  state.wipe={active:true,started:true,finished:false,startedAt:Date.now()};
  state.updated=Date.now();save();render();
 };
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;update();const s=state.skills[b.dataset.id];if(!s||!state.wipe.active)return;s.running=!s.running&&s.reserve>0;if(s.running){state.pause.running=false}save();render()});document.addEventListener('click',e=>{if(!e.target.closest('button[data-pause]'))return;update();const p=state.pause;const busy=Object.values(state.skills).some(s=>s.running);p.running=!p.running&&!busy&&p.reserve>0;save();render()});$('#wake-plan').value=localInput(state.sleep.plannedWake);$('#sleep-hours').value=state.sleep.hours;
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;update();const s=state.skills[b.dataset.id];if(!s||!state.wipe.active)return;s.running=!s.running&&s.reserve>0;state.pauseTarget=null;if(s.running){state.pause.running=false}save();render()});document.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;update();const id=b.dataset.target,plan=planFifteen(id);if(!state.wipe.active||!plan?.possible||state.pause.running||specs.some(([sid])=>state.skills[sid].running))return;state.skills[id].running=true;state.pauseTarget={id,stopAt:Date.now()+plan.minutes*60000};state.updated=Date.now();save();render()});document.addEventListener('click',e=>{if(!e.target.closest('button[data-pause]'))return;update();const p=state.pause;const busy=Object.values(state.skills).some(s=>s.running);p.running=!p.running&&!busy&&p.reserve>0;save();render()});$('#wake-plan').value=localInput(state.sleep.plannedWake);$('#sleep-hours').value=state.sleep.hours;
 $('#wake-plan').onchange=e=>{const t=e.target.value?new Date(e.target.value).getTime():null;state.sleep.plannedWake=Number.isFinite(t)?t:null;save();render()};
 $('#sleep-hours').onchange=e=>{state.sleep.hours=clamp(safe(e.target.value,7),1,16);save();render()};
 $('#sleep-toggle').onclick=()=>{update();const z=state.sleep,now=Date.now();if(z.sleeping){z.sleeping=false;z.wokeAt=now;z.sleptAt=null}else{z.sleeping=true;z.sleptAt=now;if(!z.plannedWake||z.plannedWake<=now)z.plannedWake=now+z.hours*3600000;$('#wake-plan').value=localInput(z.plannedWake)}save();render()};
 $('#wake-now').onclick=()=>{update();state.sleep.sleeping=false;state.sleep.wokeAt=Date.now();state.sleep.sleptAt=null;save();render()};
 $('#cig-use').onclick=()=>{update();if(state.cigarettes.stock<1)return;state.cigarettes.stock--;save();render()};$('#export').onclick=()=>{update();const a=document.createElement('a'),blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='survie-corbeau-essentiel-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#import').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.skills||typeof o.skills!=='object')throw Error('Format non reconnu');if(!confirm('Importer cette sauvegarde ? Cela remplacera les données de cette version uniquement.'))return;for(const [id,,,lv] of specs){const x=o.skills[id]||{},level=Math.max(1,Math.floor(safe(x.level,lv)));state.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:clamp(safe(x.reserve,0),0,level),running:false,fraction:0}}state.pause={reserve:Math.max(0,safe(o.pause?.reserve,0)),running:false};
-state.hiddenDay={};state.daily={day:dayStart(Date.now())};state.wipe={active:false,started:false,finished:false};state.pauseRate=0;
+state.hiddenDay={};state.daily={day:dayStart(Date.now())};state.wipe={active:false,started:false,finished:false};state.pauseRate=0;state.pauseTarget=null;
 state.cigarettes=o.cigarettes&&typeof o.cigarettes==='object'?{stock:Math.max(0,Math.floor(safe(o.cigarettes.stock,0))),granted:Math.max(0,Math.floor(safe(o.cigarettes.granted,0))),nextAt:safe(o.cigarettes.nextAt,Date.now()+90*60000)}:{stock:0,granted:0,nextAt:Date.now()+90*60000};state.cigarettes.incrementOneMinute=true;state.sleep=o.sleep&&typeof o.sleep==='object'?{sleeping:!!o.sleep.sleeping,wokeAt:safe(o.sleep.wokeAt,Date.now()),sleptAt:o.sleep.sleptAt??null,plannedWake:o.sleep.plannedWake??null,hours:clamp(safe(o.sleep.hours,7),1,16),awakeReserve:clamp(safe(o.sleep.awakeReserve,17),0,17)}:state.sleep;state.updated=Date.now();save();$('#wake-plan').value=localInput(state.sleep.plannedWake);$('#sleep-hours').value=state.sleep.hours;render();$('#notice').textContent='Sauvegarde importée'}catch(err){alert('Import impossible : '+err.message)}e.target.value=''};render();setInterval(render,1000);})();
 </script></body></html>
