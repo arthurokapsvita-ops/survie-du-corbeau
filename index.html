@@ -1,5 +1,5 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c25"><title>Survie du Corbeau — Essentiel</title><style>:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101c25;color:#ecf4f4}*{box-sizing:border-box}body{max-width:760px;margin:auto;padding:20px 14px 90px}h1{font-size:1.75rem;margin-bottom:3px}p,small{color:#aabdc7}.card{background:#1b2c37;border:1px solid #37505e;border-radius:17px;padding:15px;margin:12px 0}.head,.line{display:flex;justify-content:space-between;align-items:center;gap:12px}.head strong{font-size:1.1rem}.pill{font-size:.8rem;color:#c6d9df}.bar{height:12px;border-radius:15px;background:#0b151c;overflow:hidden;margin:12px 0 7px}.fill{height:100%;background:#40b69e;transition:width .25s}button{border:0;border-radius:11px;padding:11px 15px;background:#3cb79e;color:#061a19;font-weight:750;cursor:pointer}button.stop{background:#e2a76e}button:disabled{opacity:.35;cursor:not-allowed}.practice-buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.practice-buttons button{flex:1 1 92px;padding:10px 7px;font-size:.86rem}.note{font-size:.86rem}header .card{margin-top:20px}.sleep-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.sleep-grid label{font-size:.82rem;color:#aabdc7}.sleep-grid input{display:block;width:100%;margin-top:5px;background:#101c25;border:1px solid #37505e;color:#ecf4f4;border-radius:10px;padding:10px;font:inherit}.sleep-actions{display:flex;gap:8px;flex-wrap:wrap}.sleep-actions button{flex:1}.sleep-stats{margin:10px 0;font-size:.9rem;color:#c6d9df}footer{margin-top:24px}.secondary{background:#314856;color:#e5f1f5}.cycle-opt{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.9rem;color:#c6d9df}.cycle-opt input{accent-color:#40b69e;width:18px;height:18px}.cycle-editor{margin-top:12px}.cycle-editor[hidden]{display:none}.cycle-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #37505e}.cycle-row span{font-size:.9rem}.cycle-row button{padding:7px 10px}.cycle-row button:disabled{opacity:.3}.cycle-controls{display:flex;gap:5px}#notice{color:#e8c78b}</style></head><body><header><h1>🐦‍⬛ Survie du Corbeau</h1><p>Essentiel · Pratique libre, éveil et pause.</p><div class="card"><div class="head"><strong id="status">Au repos</strong><span id="clock"></span></div><p class="note">Pratique libre · Temps avant 15 % · Boutons 15 à 100 % disponibles seulement si la réserve atteint le seuil · Recharge continue sauf pendant la pratique · Pause automatique hors pratique et hors sommeil : +0,5 min/h toutes les 10 minutes uniquement pour la compétence ayant la réserve la moins remplie · Taux stable hors pratique · −1 min/h de taux toutes les 10 minutes de pratique.</p><div class="line"><span id="total"></span><span id="notice"></span></div><div class="line" style="margin-top:12px"><strong id="cig-info">🚬</strong><button id="cig-use" class="secondary" type="button">🚬 Consommer</button></div></div><section class="card" id="sleep-card"><div class="head"><strong>🌙 Éveil & sommeil</strong><span class="pill" id="sleep-mode">Éveillé</span></div><div class="sleep-stats" id="sleep-stats"></div><div class="bar"><div class="fill" id="sleep-fill" style="width:0%"></div></div><div class="sleep-grid"><label>Réveil prévu<input type="datetime-local" id="wake-plan"></label><label>Sommeil pour 17 h d’éveil (h)<input type="number" id="sleep-hours" min="1" max="16" step="0.5" value="7"></label></div><div class="sleep-actions"><button id="sleep-toggle" type="button">🌙 Dormir</button><button id="wake-now" class="secondary" type="button">☀️ Réveil maintenant</button></div><p class="note" id="sleep-plan-info"></p></section></header><section class="card"><strong>🎯 Paliers de pratique</strong><p class="note">Choisis un palier par compétence. Sa carte disparaît sous ce seuil et revient automatiquement lorsqu’elle est prête. La recharge continue en arrière-plan.</p><div id="threshold-settings"></div><p class="note" id="hidden-count"></p></section><main id="skills"></main><footer><button class="secondary" id="export">Exporter la sauvegarde</button> <button class="secondary" id="import">Importer</button><input id="file" type="file" accept="application/json,.json" hidden><p class="note">Sauvegarde distincte. La progression de la pratique libre précédente est récupérée si elle est accessible sur cette adresse.</p></footer><script>
-(()=>{'use strict';const KEY='corbeau-essentiel-pause-globale-pratique-v2',PREV_GLOBAL='corbeau-essentiel-pause-globale-v1',PREV_SPECIAL='corbeau-essentiel-recharge-specialisee-v1',OLD_FREE='corbeau-essentiel-libre-pause-v1',WIPE_KEY='corbeau-essentiel-wipe-v1',PREV23='corbeau-essentiel-v23',PREV22='corbeau-essentiel-v22',PREV21='corbeau-essentiel-v21',PREV20='corbeau-essentiel-v20',PREV19='corbeau-essentiel-v19',PREV18='corbeau-essentiel-v18',PREV17='corbeau-essentiel-v17',PREV16='corbeau-essentiel-v16',PREV15='corbeau-essentiel-v15',PREV14='corbeau-essentiel-v14',PREV13='corbeau-essentiel-v13',PREV12='corbeau-essentiel-v12',PREV11='corbeau-essentiel-v11',PREV10='corbeau-essentiel-v10',PREV9='corbeau-essentiel-v9',PREV='corbeau-essentiel-v8',PREV7='corbeau-essentiel-v7',PREV6='corbeau-essentiel-v6',PREV3='corbeau-essentiel-v5',PREV2='corbeau-essentiel-v2',OLD='corbeau-survie-v03';const specs=[['sport','🦁','Callisthénie',20],['rando','🏹','Randonnée',68],['hygiene','🧹','Hygiène',28],['cuisine','🍲','Cuisine',27],['montage','🎬','Montage vidéo',43],['drone','🪽','Drone',18],['travail','🪨','Travail alimentaire',480],['russe','📚','Parler russe',12],['admin','🗒️','Administratif',9]];const $=s=>document.querySelector(s),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),safe=(n,d)=>Number.isFinite(+n)?+n:d;const defaults=()=>({version:1,updated:Date.now(),skills:Object.fromEntries(specs.map(([id,,,lv])=>[id,{level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0}]))});function fromOld(){let s=defaults();try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(old&&old.skills){for(const [id,,,lv] of specs){const x=old.skills[id];if(x){const level=Math.max(1,Math.floor(safe(x.level,lv)));s.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:id==='travail'?level:0,running:false,fraction:0};}}}}catch{}return s;}let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(PREV_GLOBAL)||'null')||JSON.parse(localStorage.getItem(PREV_SPECIAL)||'null')||JSON.parse(localStorage.getItem(OLD_FREE)||'null')||JSON.parse(localStorage.getItem(WIPE_KEY)||'null')||JSON.parse(localStorage.getItem(PREV23)||'null')||JSON.parse(localStorage.getItem(PREV22)||'null')||JSON.parse(localStorage.getItem(PREV21)||'null')||JSON.parse(localStorage.getItem(PREV20)||'null')||JSON.parse(localStorage.getItem(PREV19)||'null')||JSON.parse(localStorage.getItem(PREV18)||'null')||JSON.parse(localStorage.getItem(PREV17)||'null')||JSON.parse(localStorage.getItem(PREV16)||'null')||JSON.parse(localStorage.getItem(PREV15)||'null')||JSON.parse(localStorage.getItem(PREV14)||'null')||JSON.parse(localStorage.getItem(PREV13)||'null')||JSON.parse(localStorage.getItem(PREV12)||'null')||JSON.parse(localStorage.getItem(PREV11)||'null')||JSON.parse(localStorage.getItem(PREV10)||'null')||JSON.parse(localStorage.getItem(PREV9)||'null')||JSON.parse(localStorage.getItem(PREV)||'null')||JSON.parse(localStorage.getItem(PREV7)||'null')||JSON.parse(localStorage.getItem(PREV6)||'null')||JSON.parse(localStorage.getItem(PREV3)||'null')||JSON.parse(localStorage.getItem(PREV2)||'null')||fromOld()}catch{state=fromOld()}if(!state.skills)state=fromOld();for(const [id,,,lv] of specs)if(!state.skills[id])state.skills[id]={level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0};const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};const mondayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getTime()};
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c25"><title>Survie du Corbeau — Essentiel</title><style>:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101c25;color:#ecf4f4}*{box-sizing:border-box}body{max-width:760px;margin:auto;padding:20px 14px 90px}h1{font-size:1.75rem;margin-bottom:3px}p,small{color:#aabdc7}.card{background:#1b2c37;border:1px solid #37505e;border-radius:17px;padding:15px;margin:12px 0}.head,.line{display:flex;justify-content:space-between;align-items:center;gap:12px}.head strong{font-size:1.1rem}.pill{font-size:.8rem;color:#c6d9df}.bar{height:12px;border-radius:15px;background:#0b151c;overflow:hidden;margin:12px 0 7px}.fill{height:100%;background:#40b69e;transition:width .25s}button{border:0;border-radius:11px;padding:11px 15px;background:#3cb79e;color:#061a19;font-weight:750;cursor:pointer}button.stop{background:#e2a76e}button:disabled{opacity:.35;cursor:not-allowed}.note{font-size:.86rem}header .card{margin-top:20px}.sleep-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.sleep-grid label{font-size:.82rem;color:#aabdc7}.sleep-grid input{display:block;width:100%;margin-top:5px;background:#101c25;border:1px solid #37505e;color:#ecf4f4;border-radius:10px;padding:10px;font:inherit}.sleep-actions{display:flex;gap:8px;flex-wrap:wrap}.sleep-actions button{flex:1}.sleep-stats{margin:10px 0;font-size:.9rem;color:#c6d9df}footer{margin-top:24px}.secondary{background:#314856;color:#e5f1f5}.cycle-opt{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.9rem;color:#c6d9df}.cycle-opt input{accent-color:#40b69e;width:18px;height:18px}.cycle-editor{margin-top:12px}.cycle-editor[hidden]{display:none}.cycle-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #37505e}.cycle-row span{font-size:.9rem}.cycle-row button{padding:7px 10px}.cycle-row button:disabled{opacity:.3}.cycle-controls{display:flex;gap:5px}#notice{color:#e8c78b}</style></head><body><header><h1>🐦‍⬛ Survie du Corbeau</h1><p>Pratique libre · Pause dynamique · Réserves vidées une seule fois.</p><div class="card"><div class="head"><strong id="status">Au repos</strong><span id="clock"></span></div><p class="note">Pratique libre : les réserves récupèrent en 24 h sans pratique active. Pause se recharge uniquement pendant la pratique, selon les réserves vides.</p><div class="line"><span id="total"></span><span id="notice"></span></div><div class="line" style="margin-top:12px"><strong id="cig-info">🚬</strong><button id="cig-use" class="secondary" type="button">🚬 Consommer</button></div></div><section class="card" id="sleep-card"><div class="head"><strong>🌙 Éveil & sommeil</strong><span class="pill" id="sleep-mode">Éveillé</span></div><div class="sleep-stats" id="sleep-stats"></div><div class="bar"><div class="fill" id="sleep-fill" style="width:0%"></div></div><div class="sleep-grid"><label>Réveil prévu<input type="datetime-local" id="wake-plan"></label><label>Sommeil pour 17 h d’éveil (h)<input type="number" id="sleep-hours" min="1" max="16" step="0.5" value="7"></label></div><div class="sleep-actions"><button id="sleep-toggle" type="button">🌙 Dormir</button><button id="wake-now" class="secondary" type="button">☀️ Réveil maintenant</button></div><p class="note" id="sleep-plan-info"></p></section></header><main id="skills"></main><footer><button class="secondary" id="export">Exporter la sauvegarde</button> <button class="secondary" id="import">Importer</button><input id="file" type="file" accept="application/json,.json" hidden><p class="note">La progression précédente est reprise si elle est accessible sur cette adresse. Cette version utilise une sauvegarde séparée et récupère la progression du Wipe si disponible.</p></footer><script>
+(()=>{'use strict';const KEY='corbeau-libre-dynamique-reset-20261216-v1',LATEST_KEY='corbeau-essentiel-pause-globale-pratique-v2',WIPE_KEY='corbeau-essentiel-wipe-v1',PREV23='corbeau-essentiel-v23',PREV22='corbeau-essentiel-v22',PREV21='corbeau-essentiel-v21',PREV20='corbeau-essentiel-v20',PREV19='corbeau-essentiel-v19',PREV18='corbeau-essentiel-v18',PREV17='corbeau-essentiel-v17',PREV16='corbeau-essentiel-v16',PREV15='corbeau-essentiel-v15',PREV14='corbeau-essentiel-v14',PREV13='corbeau-essentiel-v13',PREV12='corbeau-essentiel-v12',PREV11='corbeau-essentiel-v11',PREV10='corbeau-essentiel-v10',PREV9='corbeau-essentiel-v9',PREV='corbeau-essentiel-v8',PREV7='corbeau-essentiel-v7',PREV6='corbeau-essentiel-v6',PREV3='corbeau-essentiel-v5',PREV2='corbeau-essentiel-v2',OLD='corbeau-survie-v03';const specs=[['sport','🦁','Callisthénie',20],['rando','🏹','Randonnée',68],['hygiene','🧹','Hygiène',28],['cuisine','🍲','Cuisine',27],['montage','🎬','Montage vidéo',43],['drone','🪽','Drone',18],['travail','🪨','Travail alimentaire',480],['russe','📚','Parler russe',12],['admin','🗒️','Administratif',9]];const $=s=>document.querySelector(s),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),safe=(n,d)=>Number.isFinite(+n)?+n:d;const defaults=()=>({version:1,updated:Date.now(),skills:Object.fromEntries(specs.map(([id,,,lv])=>[id,{level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0}]))});function fromOld(){let s=defaults();try{const old=JSON.parse(localStorage.getItem(OLD)||'null');if(old&&old.skills){for(const [id,,,lv] of specs){const x=old.skills[id];if(x){const level=Math.max(1,Math.floor(safe(x.level,lv)));s.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:id==='travail'?level:0,running:false,fraction:0};}}}}catch{}return s;}let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(LATEST_KEY)||'null')||JSON.parse(localStorage.getItem(WIPE_KEY)||'null')||JSON.parse(localStorage.getItem(PREV23)||'null')||JSON.parse(localStorage.getItem(PREV22)||'null')||JSON.parse(localStorage.getItem(PREV21)||'null')||JSON.parse(localStorage.getItem(PREV20)||'null')||JSON.parse(localStorage.getItem(PREV19)||'null')||JSON.parse(localStorage.getItem(PREV18)||'null')||JSON.parse(localStorage.getItem(PREV17)||'null')||JSON.parse(localStorage.getItem(PREV16)||'null')||JSON.parse(localStorage.getItem(PREV15)||'null')||JSON.parse(localStorage.getItem(PREV14)||'null')||JSON.parse(localStorage.getItem(PREV13)||'null')||JSON.parse(localStorage.getItem(PREV12)||'null')||JSON.parse(localStorage.getItem(PREV11)||'null')||JSON.parse(localStorage.getItem(PREV10)||'null')||JSON.parse(localStorage.getItem(PREV9)||'null')||JSON.parse(localStorage.getItem(PREV)||'null')||JSON.parse(localStorage.getItem(PREV7)||'null')||JSON.parse(localStorage.getItem(PREV6)||'null')||JSON.parse(localStorage.getItem(PREV3)||'null')||JSON.parse(localStorage.getItem(PREV2)||'null')||fromOld()}catch{state=fromOld()}if(!state.skills)state=fromOld();for(const [id,,,lv] of specs)if(!state.skills[id])state.skills[id]={level:lv,xp:0,reserve:id==='travail'?lv:0,running:false,fraction:0};const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};const mondayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getTime()};
 // Pause : réserve illimitée, sans niveau ni XP. Migrer les minutes existantes.
 if(!state.hiddenDay||typeof state.hiddenDay!=='object')state.hiddenDay={};
 if(!state.pause)state.pause={reserve:0,running:false};
@@ -64,7 +64,15 @@ function advanceCigarettes(now){
   c.nextAt+=(90+c.granted)*60000;
  }
 }
+// Initialisation unique : conserver niveaux/XP, vider toutes les réserves.
+if(!localStorage.getItem(KEY)){
+ for(const [id] of specs){const k=state.skills[id];k.reserve=0;k.running=false;k.fraction=0;}
+ state.pause={reserve:0,running:false};state.pauseTarget=null;
+ state.updated=Date.now();
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+// Écrire immédiatement pour que la remise à zéro ne se répète jamais.
+save();
 
 // Taux dynamique selon les fractions vides des neuf réserves.
 state.pauseRate=0;
@@ -97,89 +105,45 @@ function planFifteen(id){
  for(let i=0;i<32;i++){const mid=(lo+hi)/2;if(pauseGainFor(id,mid)>=15)hi=mid;else lo=mid}
  return {possible:true,minutes:hi,maximum};
 }
-// Les anciens taux sont convertis à leur valeur actuelle une seule fois.
-// Aucun déclin naturel : seule la pratique réduit le taux, à raison de 0,1 min/h par minute.
-for(const [id] of specs){
- const k=state.skills[id];
- k.recoveryRate=Math.max(0,safe(k.recoveryRate,0));
- k.recoveryAt=safe(k.recoveryAt,Date.now());
- if(!k.recoveryPracticeMigrated){
-  const elapsed=Math.max(0,Date.now()-k.recoveryAt);
-  k.recoveryRate=Math.max(0,k.recoveryRate*(1-elapsed/604800000));
-  k.recoveryAt=Date.now();k.recoveryPracticeMigrated=true;
- }
-}
-state.globalPause=false;state.specialPause=null;
-function isAutoPause(){return !state.sleep.sleeping&&!specs.some(([id])=>state.skills[id].running)}
-function currentRate(k,t){return Math.max(0,safe(k.recoveryRate,0));}
-function recoveryGain(k,start,end){return currentRate(k,end)*Math.max(0,end-start)/3600000;}
-// La compétence prioritaire est celle dont le pourcentage de réserve est le plus faible.
-// En cas d'égalité, on conserve l'ordre des compétences pour éviter les oscillations.
-function lowestReserveId(skills){
- let best=null,smallest=Infinity;
- for(const [id] of specs){const k=skills[id],p=k.reserve/Math.max(1,k.level);
-  if(p<smallest-1e-10){smallest=p;best=id;}
- }
- return best;
-}
 function advance(minutes){
  if(minutes<=0)return;
- const end=state.updated+minutes*60000;
- // Chaque réserve récupère indépendamment selon SON taux positif.
- // La priorité de Pause ne concerne QUE l'augmentation du taux.
- let remaining=minutes;
- while(remaining>1e-8){
-  const dt=Math.min(remaining,0.1);
-  const auto=isAutoPause();
-  const target=auto?lowestReserveId(state.skills):null;
-  for(const [id] of specs){
-   const k=state.skills[id];
-   const rate=Math.max(0,safe(k.recoveryRate,0));
-   if(k.running){
-    const spent=Math.min(dt,k.reserve);
-    k.reserve=Math.max(0,k.reserve-spent);
-    const earned=spent+safe(k.fraction,0),whole=Math.floor(earned+1e-8);
-    k.fraction=earned-whole;k.xp+=whole;
-    while(k.xp>=k.level+1){k.xp-=k.level+1;k.level++}
-    k.recoveryRate=Math.max(0,rate-0.1*spent);
-    if(k.reserve<=1e-8){k.reserve=0;k.running=false;}
-   }else{
-    const newRate=rate+(auto&&id===target?0.05*dt:0);
-    // La recharge est active pour TOUTES les compétences non pratiquées,
-    // y compris pendant le sommeil et pendant la pratique d'une autre compétence.
-    k.reserve=Math.min(k.level,k.reserve+(rate+newRate)*0.5*dt/60);
-    k.recoveryRate=newRate;
+ let remaining=minutes,guard=0;
+ while(remaining>1e-8&&guard++<100){
+  const active=specs.filter(([id])=>state.skills[id].running&&state.skills[id].reserve>1e-8);
+  const p=state.pause;
+  if(active.length){
+   p.running=false;
+   const step=Math.min(remaining,...active.map(([id])=>state.skills[id].reserve));
+   // Intégrer le taux instantané pendant la pratique : il croît à mesure
+   // que les réserves actives se vident (moyenne exacte sur ce segment).
+   const startRate=inheritedRate();
+
+   for(const [id] of active){
+    const sk=state.skills[id];sk.reserve=Math.max(0,sk.reserve-step);
+    const gain=step+safe(sk.fraction,0),whole=Math.floor(gain+1e-8);
+    sk.fraction=gain-whole;sk.xp+=whole;
+    while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++}
+    if(sk.reserve<=1e-8){
+     sk.reserve=0;sk.running=false;
+     // Mémoriser immédiatement la fin du cycle, avant toute régénération.
+
+    }
    }
-   k.recoveryAt=end;
-  }
-  remaining-=dt;
- }
- state.updated=end;
-}
-// Simulation de la pause automatique : le bénéficiaire peut changer en cours de route.
-// On calcule les deux délais ensemble pour que le classement et les affichages restent cohérents.
-function computeEtas(){
- const result={};for(const [id] of specs){const k=state.skills[id];result[id]={full:k.reserve>=k.level-1e-7?0:Infinity,fifteen:k.reserve>=k.level*.15-1e-7?0:Infinity};}
- if(!isAutoPause()){
-  for(const [id] of specs){const k=state.skills[id],rate=k.recoveryRate;
-   if(!k.running&&rate>0){if(result[id].full===Infinity)result[id].full=(k.level-k.reserve)/rate*60;
-    if(result[id].fifteen===Infinity)result[id].fifteen=(k.level*.15-k.reserve)/rate*60;}
-  }
-  return result;
- }
- const copy=Object.fromEntries(specs.map(([id])=>[id,{...state.skills[id]}]));
- // Horizon de 30 jours ; au-delà, afficher « >30 jours » plutôt qu'une durée trompeuse.
- for(let t=0;t<43200;t++){
-  if(specs.every(([id])=>result[id].full!==Infinity&&result[id].fifteen!==Infinity))break;
-  const target=lowestReserveId(copy);
-  for(const [id] of specs){const k=copy[id],old=k.recoveryRate,next=old+(id===target?0.05:0);
-   k.reserve=Math.min(k.level,k.reserve+(old+next)/120);
-   if(id===target)k.recoveryRate=next;
-   if(result[id].fifteen===Infinity&&k.reserve>=k.level*.15-1e-7)result[id].fifteen=t+1;
-   if(result[id].full===Infinity&&k.reserve>=k.level-1e-7)result[id].full=t+1;
+   const endRate=inheritedRate();
+   p.reserve+=(startRate+endRate)*0.5*step/60;
+   remaining-=step;
+  }else{
+   // Au repos : les compétences récupèrent, mais Pause ne génère rien.
+   // Si Pause est utilisée, elle dépense seulement sa réserve existante.
+   // Régénération en 24 h de repos, sauf pendant une pratique.
+   for(const [id] of specs){const sk=state.skills[id];sk.reserve=Math.min(sk.level,sk.reserve+sk.level*remaining/1440);}
+   if(p.running){
+    p.reserve=Math.max(0,p.reserve-remaining);
+    if(p.reserve<=1e-8){p.reserve=0;p.running=false}
+   }
+   remaining=0;
   }
  }
- return result;
 }
 function update(){
  const now=Date.now();let from=clamp(safe(state.updated,now),now-525600*60000,now);
@@ -187,7 +151,7 @@ function update(){
  const target=state.pauseTarget;
  if(target&&state.skills[target.id]?.running){
   const stopAt=Math.min(now,safe(target.stopAt,now));
-  if(stopAt>from){state.updated=from;advance((stopAt-from)/60000);state.sleep.awakeReserve=clamp(state.sleep.awakeReserve+(state.sleep.sleeping?17:-1)*(stopAt-from)/3600000/(state.sleep.sleeping?state.sleep.hours:1),0,17);from=stopAt}
+  if(stopAt>from){advance((stopAt-from)/60000);state.sleep.awakeReserve=clamp(state.sleep.awakeReserve+(state.sleep.sleeping?17:-1)*(stopAt-from)/3600000/(state.sleep.sleeping?state.sleep.hours:1),0,17);from=stopAt}
   if(now>=target.stopAt-1){state.skills[target.id].running=false;state.pauseTarget=null}
  }else if(target)state.pauseTarget=null;
  let guard=0;
@@ -196,7 +160,7 @@ function update(){
   const end=Math.min(now,nextDay);
   if(state.daily.day!==dayStart(from))rollover(dayStart(from));
   // Enregistrer les réserves déjà vides avant de les régénérer.
-  state.updated=from;advance((end-from)/60000);
+  advance((end-from)/60000);
   // Réserve d’éveil : 17 h consommées en 17 h d’éveil, rechargées en « hours » h de sommeil.
   const deltaH=(end-from)/3600000;
   state.sleep.awakeReserve=clamp(state.sleep.awakeReserve+(state.sleep.sleeping?17*deltaH/state.sleep.hours:-deltaH),0,17);
@@ -284,61 +248,30 @@ function advanceCycle(){
 }
 initCycle();
 function fmt(n){const sec=Math.max(0,Math.floor(n*60));return `${Math.floor(sec/3600)}h ${String(Math.floor(sec%3600/60)).padStart(2,'0')}m ${String(sec%60).padStart(2,'0')}s`;}
-function fmtReserve(n){
- // Show fractional seconds so slow but real recovery is visible.
- const seconds=Math.max(0,n*60);
- if(seconds<60)return seconds.toFixed(2)+' s';
- return Math.floor(seconds/60)+' min '+(seconds%60).toFixed(2)+' s';
-}
-if(!state.practiceThresholds||typeof state.practiceThresholds!=="object")state.practiceThresholds={};
 function render(){
  update();sleepDisplay();
  const active=specs.filter(([id])=>state.skills[id].running).map(([, ,name])=>name);
- $('#status').textContent=active.length?'▶ Pratique : '+active.join(', '):state.sleep.sleeping?'🌙 Sommeil':isAutoPause()?'☕ Pause automatique':'🌱 Au repos';
+ $('#status').textContent=active.length?'▶ Pratique : '+active.join(', '):state.pause.running?'☕ Pause en cours':'🌱 Au repos';
  $('#clock').textContent=new Date().toLocaleTimeString('fr-FR');
- $('#total').textContent='9 compétences · Pratique libre'+(isAutoPause()?' · ☕ Priorité : '+specs.find(([id])=>id===lowestReserveId(state.skills))?.[2]:'');
+ $('#total').textContent='9 compétences · Pratique libre';
  const c=state.cigarettes;
  $('#cig-info').textContent=c.stock?'🚬 '+c.stock+' disponible'+(c.stock>1?'s':''):'🚬 '+fmt(Math.max(0,(c.nextAt-Date.now())/60000));
  $('#cig-use').disabled=c.stock<1;
- const now=Date.now();
- const estimates=computeEtas();
- if(!$('#threshold-settings').querySelector('select[data-threshold]')) $('#threshold-settings').innerHTML=specs.map(([id,emoji,name])=>`<div class="cycle-row"><span>${emoji} ${name}</span><select data-threshold="${id}" aria-label="Palier ${name}" style="background:#101c25;color:#ecf4f4;border:1px solid #37505e;border-radius:8px;padding:8px">${[0,15,30,45,60,75,100].map(v=>`<option value="${v}" ${Number(state.practiceThresholds[id]||0)===v?'selected':''}>${v===0?'Toujours visible':v+' %'}</option>`).join('')}</select></div>`).join('');
- const hidden=specs.filter(([id])=>!state.skills[id].running&&100*state.skills[id].reserve/Math.max(1,state.skills[id].level)+1e-7<Number(state.practiceThresholds[id]||0));
- $('#hidden-count').textContent=hidden.length?`${hidden.length} compétence(s) en récupération masquée(s) : ${hidden.map(([,emoji,name])=>emoji+' '+name).join(', ')}`:'Toutes les compétences sélectionnées sont disponibles.';
- const ordered=specs.slice().sort((a,b)=>{const sa=state.skills[a[0]],sb=state.skills[b[0]];return (sb.reserve/Math.max(1,sb.level))-(sa.reserve/Math.max(1,sa.level));});
- $('#skills').innerHTML=ordered.filter(([id])=>state.skills[id].running||100*state.skills[id].reserve/Math.max(1,state.skills[id].level)+1e-7>=Number(state.practiceThresholds[id]||0)).map(([id,emoji,name])=>{
-  const k=state.skills[id],p=clamp(100*k.reserve/k.level,0,100),rate=currentRate(k,now),duration=estimates[id].full;
-  const eta15=estimates[id].fifteen;
-  const label15=k.running?'En pratique':eta15===Infinity?'Plus de 30 jours':eta15<=0?'Disponible maintenant':fmt(eta15);
-  const label=k.running?'En pratique':duration===Infinity?'Plus de 30 jours':duration<=0?'Réserve pleine':fmt(duration);
-  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${k.level}</span></div><div class="line note"><span>Réserve : ${fmtReserve(k.reserve)} / ${fmt(k.level)}</span><span>${p.toFixed(4)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${k.xp} / ${k.level+1}</span><span>Recharge : ${rate.toFixed(3)} min/h · +${(rate/60).toFixed(4)} min/min</span></div><p class="note"><strong>100 % : ${label}</strong> · Bonus de taux réservé à la compétence la moins remplie</p><p class="note"><strong>15 % : ${label15}</strong> · Seuil : ${fmt(k.level*0.15)} de réserve</p><div class="practice-buttons"><button data-id="${id}" ${(!k.running&&k.reserve<=1e-8)?'disabled':''} class="${k.running?'stop':''}">${k.running?'⏸ Arrêter':'▶ Pratiquer'}</button>${[15,30,45,60,75,100].map(percent=>`<button class="secondary" data-percent="${percent}" data-skill="${id}" ${k.running||k.reserve+1e-8<k.level*percent/100?'disabled':''}>▶ ${percent} % · ${fmt(k.level*percent/100)}</button>`).join('')}</div>${state.pauseTarget?.id===id?`<p class="note">⏱️ Séance ${state.pauseTarget.percent} % : arrêt automatique dans ${fmt(Math.max(0,(state.pauseTarget.stopAt-Date.now())/60000))}</p>`:''}</section>`;
- }).join('');
+ const ordered=specs.slice().sort((a,b)=>state.skills[b[0]].reserve/state.skills[b[0]].level-state.skills[a[0]].reserve/state.skills[a[0]].level);
+ $('#skills').innerHTML=ordered.map(([id,emoji,name])=>{
+  const s=state.skills[id],p=clamp(100*s.reserve/s.level,0,100);
+  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>Réserve : ${fmt(s.reserve)} / ${fmt(s.level)}</span><span>${p.toFixed(1)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':'Recharge en 24 h au repos'}</span></div><div class="line" style="gap:8px;flex-wrap:wrap"><button data-id="${id}" ${!s.running&&s.reserve<=1e-8?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button><button class="secondary" data-target="${id}" ${s.running||active.length||state.pause.running||!planFifteen(id)?.possible?'disabled':''}>☕ +15 min</button></div><p class="note">${state.pauseTarget?.id===id?'Objectif +15 min en cours · arrêt automatique dans '+fmt(Math.max(0,(state.pauseTarget.stopAt-Date.now())/60000)):planFifteen(id)?.possible?'Pour gagner 15 min de Pause : '+fmt(planFifteen(id).minutes)+' de pratique': '15 min inatteignables avec cette réserve · gain maximal '+(planFifteen(id)?.maximum||0).toFixed(2)+' min'}</p></section>`;
+ }).join('')+(()=>{
+  const p=state.pause,rate=inheritedRate();
+  return `<section class="card"><div class="head"><strong>☕ Pause</strong><span class="pill">Sans plafond</span></div><div class="line note"><span>Réserve : ${fmt(p.reserve)}</span><span>+${rate.toFixed(3)} min/h</span></div><div class="bar"><div class="fill" style="width:${Math.min(100,p.reserve/60*100)}%"></div></div><div class="line note"><span>${p.running?'En pause':'Recharge uniquement pendant la pratique'}</span><span>Taux selon les réserves vides</span></div><button data-pause="1" class="${p.running?'stop':''}" ${!p.running&&(p.reserve<=0||active.length)?'disabled':''}>${p.running?'⏸ Arrêter':'▶ Prendre une pause'}</button><p class="note">Le taux dépend de la partie vide des neuf réserves. Il ne génère du repos que pendant une pratique. La réserve de Pause est conservée sans limite ni réinitialisation.</p></section>`;
+ })();
 }
-document.addEventListener('change',e=>{const el=e.target.closest('select[data-threshold]');if(!el)return;state.practiceThresholds[el.dataset.threshold]=Number(el.value);save();render()});
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-id],button[data-percent]');if(!b)return;update();const id=b.dataset.id||b.dataset.skill,k=state.skills[id];if(!k)return;
- if(b.hasAttribute('data-percent')){
-  if(k.running||k.reserve<=0)return;
-  // Une séance en pourcentage exige la totalité du seuil disponible.
-  const percent=Number(b.dataset.percent);
-  if(![15,30,45,60,75,100].includes(percent))return;
-  const duration=k.level*percent/100;
-  if(k.reserve+1e-8<duration)return;
-  for(const [other] of specs)state.skills[other].running=false;
-  state.pauseTarget={id,percent,stopAt:Date.now()+duration*60000};
-  k.running=true;
- }else{
-  if(state.pauseTarget)state.pauseTarget=null;
-  k.running=!k.running&&k.reserve>0;
- }
- save();render()
-});
-
-$('#wake-plan').value=localInput(state.sleep.plannedWake);$('#sleep-hours').value=state.sleep.hours;
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;update();const s=state.skills[b.dataset.id];if(!s)return;s.running=!s.running&&s.reserve>0;state.pauseTarget=null;if(s.running){state.pause.running=false}save();render()});document.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;update();const id=b.dataset.target,plan=planFifteen(id);if(!plan?.possible||state.pause.running||specs.some(([sid])=>state.skills[sid].running))return;state.skills[id].running=true;state.pauseTarget={id,stopAt:Date.now()+plan.minutes*60000};state.updated=Date.now();save();render()});document.addEventListener('click',e=>{if(!e.target.closest('button[data-pause]'))return;update();const p=state.pause;const busy=Object.values(state.skills).some(s=>s.running);p.running=!p.running&&!busy&&p.reserve>0;save();render()});$('#wake-plan').value=localInput(state.sleep.plannedWake);$('#sleep-hours').value=state.sleep.hours;
 $('#wake-plan').onchange=e=>{const t=e.target.value?new Date(e.target.value).getTime():null;state.sleep.plannedWake=Number.isFinite(t)?t:null;save();render()};
 $('#sleep-hours').onchange=e=>{state.sleep.hours=clamp(safe(e.target.value,7),1,16);save();render()};
 $('#sleep-toggle').onclick=()=>{update();const z=state.sleep,now=Date.now();if(z.sleeping){z.sleeping=false;z.wokeAt=now;z.sleptAt=null}else{z.sleeping=true;z.sleptAt=now;if(!z.plannedWake||z.plannedWake<=now)z.plannedWake=now+z.hours*3600000;$('#wake-plan').value=localInput(z.plannedWake)}save();render()};
 $('#wake-now').onclick=()=>{update();state.sleep.sleeping=false;state.sleep.wokeAt=Date.now();state.sleep.sleptAt=null;save();render()};
-$('#cig-use').onclick=()=>{update();if(state.cigarettes.stock<1)return;state.cigarettes.stock--;save();render()};$('#export').onclick=()=>{update();const a=document.createElement('a'),blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='survie-corbeau-essentiel-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#import').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.skills||typeof o.skills!=='object')throw Error('Format non reconnu');if(!confirm('Importer cette sauvegarde ? Cela remplacera les données de cette version uniquement.'))return;for(const [id,,,lv] of specs){const x=o.skills[id]||{},level=Math.max(1,Math.floor(safe(x.level,lv)));state.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:clamp(safe(x.reserve,0),0,level),running:false,fraction:0}}state.specialPause=null;state.globalPause=false;for(const [id] of specs){state.skills[id].recoveryRate=Math.max(0,safe(o.skills[id]?.recoveryRate,0));state.skills[id].recoveryAt=safe(o.skills[id]?.recoveryAt,Date.now());state.skills[id].recoveryPracticeMigrated=true;}
-state.practiceThresholds=o.practiceThresholds&&typeof o.practiceThresholds==='object'?o.practiceThresholds:{};state.hiddenDay={};state.daily={day:dayStart(Date.now())};state.pauseRate=0;state.pauseTarget=null;
+$('#cig-use').onclick=()=>{update();if(state.cigarettes.stock<1)return;state.cigarettes.stock--;save();render()};$('#export').onclick=()=>{update();const a=document.createElement('a'),blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='survie-corbeau-essentiel-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#import').onclick=()=>$('#file').click();$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.skills||typeof o.skills!=='object')throw Error('Format non reconnu');if(!confirm('Importer cette sauvegarde ? Cela remplacera les données de cette version uniquement.'))return;for(const [id,,,lv] of specs){const x=o.skills[id]||{},level=Math.max(1,Math.floor(safe(x.level,lv)));state.skills[id]={level,xp:clamp(safe(x.xp,0),0,level),reserve:clamp(safe(x.reserve,0),0,level),running:false,fraction:0}}state.pause={reserve:Math.max(0,safe(o.pause?.reserve,0)),running:false};
+state.hiddenDay={};state.daily={day:dayStart(Date.now())};state.pauseRate=0;state.pauseTarget=null;
 state.cigarettes=o.cigarettes&&typeof o.cigarettes==='object'?{stock:Math.max(0,Math.floor(safe(o.cigarettes.stock,0))),granted:Math.max(0,Math.floor(safe(o.cigarettes.granted,0))),nextAt:safe(o.cigarettes.nextAt,Date.now()+90*60000)}:{stock:0,granted:0,nextAt:Date.now()+90*60000};state.cigarettes.incrementOneMinute=true;state.sleep=o.sleep&&typeof o.sleep==='object'?{sleeping:!!o.sleep.sleeping,wokeAt:safe(o.sleep.wokeAt,Date.now()),sleptAt:o.sleep.sleptAt??null,plannedWake:o.sleep.plannedWake??null,hours:clamp(safe(o.sleep.hours,7),1,16),awakeReserve:clamp(safe(o.sleep.awakeReserve,17),0,17)}:state.sleep;state.updated=Date.now();save();$('#wake-plan').value=localInput(state.sleep.plannedWake);$('#sleep-hours').value=state.sleep.hours;render();$('#notice').textContent='Sauvegarde importée'}catch(err){alert('Import impossible : '+err.message)}e.target.value=''};render();setInterval(render,1000);})();
 </script></body></html>
