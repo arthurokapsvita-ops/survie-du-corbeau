@@ -302,7 +302,7 @@ function render(){
  $('#cig-use').disabled=c.stock<1;
  const now=Date.now();
  const estimates=computeEtas();
- $('#threshold-settings').innerHTML=specs.map(([id,emoji,name])=>`<div class="cycle-row"><span>${emoji} ${name}</span><select data-threshold="${id}" aria-label="Palier ${name}" style="background:#101c25;color:#ecf4f4;border:1px solid #37505e;border-radius:8px;padding:8px">${[0,15,30,45,60,75,100].map(v=>`<option value="${v}" ${Number(state.practiceThresholds[id]||0)===v?'selected':''}>${v===0?'Toujours visible':v+' %'}</option>`).join('')}</select></div>`).join('');
+ if(!$('#threshold-settings').querySelector('select[data-threshold]')) $('#threshold-settings').innerHTML=specs.map(([id,emoji,name])=>`<div class="cycle-row"><span>${emoji} ${name}</span><select data-threshold="${id}" aria-label="Palier ${name}" style="background:#101c25;color:#ecf4f4;border:1px solid #37505e;border-radius:8px;padding:8px">${[0,15,30,45,60,75,100].map(v=>`<option value="${v}" ${Number(state.practiceThresholds[id]||0)===v?'selected':''}>${v===0?'Toujours visible':v+' %'}</option>`).join('')}</select></div>`).join('');
  const hidden=specs.filter(([id])=>!state.skills[id].running&&100*state.skills[id].reserve/Math.max(1,state.skills[id].level)+1e-7<Number(state.practiceThresholds[id]||0));
  $('#hidden-count').textContent=hidden.length?`${hidden.length} compétence(s) en récupération masquée(s) : ${hidden.map(([,emoji,name])=>emoji+' '+name).join(', ')}`:'Toutes les compétences sélectionnées sont disponibles.';
  const ordered=specs.slice().sort((a,b)=>{const sa=state.skills[a[0]],sb=state.skills[b[0]];return (sb.reserve/Math.max(1,sb.level))-(sa.reserve/Math.max(1,sa.level));});
