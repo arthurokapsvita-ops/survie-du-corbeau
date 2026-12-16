@@ -272,7 +272,7 @@ function render(){
  $('#cig-info').textContent=c.stock?'🚬 '+c.stock+' disponible'+(c.stock>1?'s':''):'🚬 '+fmt(Math.max(0,(c.nextAt-Date.now())/60000));
  $('#cig-use').disabled=c.stock<1;
  const now=Date.now();
- const ordered=specs.slice().sort((a,b)=>eta(state.skills[a[0]],now)-eta(state.skills[b[0]],now));
+ const ordered=specs.slice().sort((a,b)=>{const sa=state.skills[a[0]],sb=state.skills[b[0]];return (sb.reserve/Math.max(1,sb.level))-(sa.reserve/Math.max(1,sa.level));});
  $('#skills').innerHTML=ordered.map(([id,emoji,name])=>{
   const k=state.skills[id],p=clamp(100*k.reserve/k.level,0,100),rate=currentRate(k,now),duration=eta(k,now);
   const eta15=etaFifteen(k,now);
