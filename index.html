@@ -284,6 +284,12 @@ function advanceCycle(){
 }
 initCycle();
 function fmt(n){const sec=Math.max(0,Math.floor(n*60));return `${Math.floor(sec/3600)}h ${String(Math.floor(sec%3600/60)).padStart(2,'0')}m ${String(sec%60).padStart(2,'0')}s`;}
+function fmtReserve(n){
+ // Show fractional seconds so slow but real recovery is visible.
+ const seconds=Math.max(0,n*60);
+ if(seconds<60)return seconds.toFixed(2)+' s';
+ return Math.floor(seconds/60)+' min '+(seconds%60).toFixed(2)+' s';
+}
 function render(){
  update();sleepDisplay();
  const active=specs.filter(([id])=>state.skills[id].running).map(([, ,name])=>name);
@@ -301,7 +307,7 @@ function render(){
   const eta15=estimates[id].fifteen;
   const label15=k.running?'En pratique':eta15===Infinity?'Plus de 30 jours':eta15<=0?'Disponible maintenant':fmt(eta15);
   const label=k.running?'En pratique':duration===Infinity?'Plus de 30 jours':duration<=0?'Réserve pleine':fmt(duration);
-  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${k.level}</span></div><div class="line note"><span>Réserve : ${fmt(k.reserve)} / ${fmt(k.level)}</span><span>${p.toFixed(1)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${k.xp} / ${k.level+1}</span><span>Recharge : ${rate.toFixed(3)} min/h</span></div><p class="note"><strong>100 % : ${label}</strong> · Bonus de taux réservé à la compétence la moins remplie</p><p class="note"><strong>15 % : ${label15}</strong> · Seuil : ${fmt(k.level*0.15)} de réserve</p><div class="practice-buttons"><button data-id="${id}" ${(!k.running&&k.reserve<=1e-8)?'disabled':''} class="${k.running?'stop':''}">${k.running?'⏸ Arrêter':'▶ Pratiquer'}</button>${[15,30,45,60,75,100].map(percent=>`<button class="secondary" data-percent="${percent}" data-skill="${id}" ${k.running||k.reserve+1e-8<k.level*percent/100?'disabled':''}>▶ ${percent} % · ${fmt(k.level*percent/100)}</button>`).join('')}</div>${state.pauseTarget?.id===id?`<p class="note">⏱️ Séance ${state.pauseTarget.percent} % : arrêt automatique dans ${fmt(Math.max(0,(state.pauseTarget.stopAt-Date.now())/60000))}</p>`:''}</section>`;
+  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${k.level}</span></div><div class="line note"><span>Réserve : ${fmtReserve(k.reserve)} / ${fmt(k.level)}</span><span>${p.toFixed(4)} %</span></div><div class="bar"><div class="fill" style="width:${p}%"></div></div><div class="line note"><span>XP : ${k.xp} / ${k.level+1}</span><span>Recharge : ${rate.toFixed(3)} min/h · +${(rate/60).toFixed(4)} min/min</span></div><p class="note"><strong>100 % : ${label}</strong> · Bonus de taux réservé à la compétence la moins remplie</p><p class="note"><strong>15 % : ${label15}</strong> · Seuil : ${fmt(k.level*0.15)} de réserve</p><div class="practice-buttons"><button data-id="${id}" ${(!k.running&&k.reserve<=1e-8)?'disabled':''} class="${k.running?'stop':''}">${k.running?'⏸ Arrêter':'▶ Pratiquer'}</button>${[15,30,45,60,75,100].map(percent=>`<button class="secondary" data-percent="${percent}" data-skill="${id}" ${k.running||k.reserve+1e-8<k.level*percent/100?'disabled':''}>▶ ${percent} % · ${fmt(k.level*percent/100)}</button>`).join('')}</div>${state.pauseTarget?.id===id?`<p class="note">⏱️ Séance ${state.pauseTarget.percent} % : arrêt automatique dans ${fmt(Math.max(0,(state.pauseTarget.stopAt-Date.now())/60000))}</p>`:''}</section>`;
  }).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-id],button[data-percent]');if(!b)return;update();const id=b.dataset.id||b.dataset.skill,k=state.skills[id];if(!k)return;
