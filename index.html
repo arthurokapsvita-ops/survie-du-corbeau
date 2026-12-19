@@ -70,7 +70,7 @@ if(!localStorage.getItem(KEY)&&!localStorage.getItem(BASE_KEY)&&!localStorage.ge
  state.pause={reserve:0,running:false};state.pauseTarget=null;
  state.updated=Date.now();
 }
-const cycleIds=specs.map(([id])=>id);
+const cycleIds=specs.filter(([id])=>id!=='travail').map(([id])=>id);
 function ensureLevelCycle(){
  if(!state.levelCycle||typeof state.levelCycle!=='object')state.levelCycle={completed:[],round:1};
  state.levelCycle.completed=Array.isArray(state.levelCycle.completed)?state.levelCycle.completed.filter(id=>cycleIds.includes(id)):[];
@@ -91,15 +91,22 @@ if(!state.freshCycleXpRemainingV3){
  state.freshCycleInitializedV2=true;state.freshCycleXpRemainingV3=true;
  state.reserveCycleMigrated=true;
 }
+function completeLevelCycle(){
+ if(!cycleIds.every(id=>state.levelCycle.completed.includes(id)))return false;
+ for(const id of cycleIds){const sk=state.skills[id];sk.reserveCap=Math.max(0,sk.level+1-sk.xp-safe(sk.fraction,0));sk.reserve=sk.reserveCap;}
+ state.levelCycle.completed=[];state.levelCycle.round++;return true;
+}
 function recordLevelUp(id){
- if(id==='travail')return;
+ if(!cycleIds.includes(id))return;
  ensureLevelCycle();
  if(!state.levelCycle.completed.includes(id))state.levelCycle.completed.push(id);
- if(state.levelCycle.completed.length===cycleIds.length){
-  // La recharge est collective et instantanée, seulement au cycle terminé.
-  for(const skillId of cycleIds){const sk=state.skills[skillId];sk.reserveCap=Math.max(0,sk.level+1-sk.xp-safe(sk.fraction,0));sk.reserve=sk.reserveCap;}
-  state.levelCycle.completed=[];state.levelCycle.round++;
- }
+ completeLevelCycle();
+}
+// Réparer les sauvegardes bloquées à 8/9 sans toucher au taux de Pause.
+if(completeLevelCycle()){
+ for(const [id] of specs)state.skills[id].running=false;
+ state.pause.running=false;state.pauseTarget=null;state.drainTarget=null;state.levelUpTarget=null;
+ state.pomodoro={phase:'idle'};state.updated=Date.now();
 }
 function renderLevelCycle(){
  ensureLevelCycle();
