@@ -212,8 +212,7 @@ function update(){
  let guard=0;
  while(from<now&&guard++<400){
   const nextDate=new Date(dayStart(from));nextDate.setDate(nextDate.getDate()+1);const nextDay=nextDate.getTime();
-  const nextMonday=nextWeek(from);
-  const end=Math.min(now,nextDay,nextMonday);
+  const end=Math.min(now,nextDay);
   if(state.daily.day!==dayStart(from))rollover(dayStart(from));
   // Enregistrer les réserves déjà vides avant de les régénérer.
   advance((end-from)/60000,from);
@@ -222,7 +221,6 @@ function update(){
   state.sleep.awakeReserve=clamp(state.sleep.awakeReserve+(state.sleep.sleeping?17*deltaH/state.sleep.hours:-deltaH),-Infinity,17);
   from=end;
   if(from===nextDay)rollover(dayStart(from));
-  if(from===nextMonday){state.pauseWeek=nextMonday;}
  }
  advanceCigarettes(now);
  state.updated=now;save();
