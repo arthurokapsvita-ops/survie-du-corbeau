@@ -94,7 +94,7 @@ if(!state.freshCycleXpRemainingV3){
 if(!state.dynamicWorkReserveV1){const sk=state.skills.travail;sk.reserveCap=Math.max(0,sk.level+1-sk.xp-safe(sk.fraction,0));sk.reserve=sk.reserveCap;state.dynamicWorkReserveV1=true;}
 function completeLevelCycle(){
  if(!cycleIds.every(id=>state.levelCycle.completed.includes(id)))return false;
- for(const [id] of specs){const sk=state.skills[id];sk.reserveCap=Math.max(0,sk.level+1-sk.xp-safe(sk.fraction,0));sk.reserve=sk.reserveCap;}
+ for(const [id] of specs){const sk=state.skills[id];sk.reserveCap=Math.max(0,sk.level+1-sk.xp-safe(sk.fraction,0));sk.reserve=sk.reserveCap;sk.mixDay=null;}
  state.levelCycle.completed=[];state.levelCycle.round++;return true;
 }
 function recordLevelUp(id){
@@ -119,114 +119,45 @@ function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 save();
 // Taux de Pause piloté par les réserves globales.
 const awakeRatio=()=>clamp(safe(state.sleep.awakeReserve,17)/17,0,1);
-function maxPauseRate(){return specs.reduce((sum,[id])=>sum+state.skills[id].level,0)/24;}
-function projectedRate(minutes=0,active=[]){let cap=0,left=0;for(const [id] of specs){const sk=state.skills[id],c=Math.max(0,safe(sk.reserveCap,0));cap+=c;left+=clamp(sk.reserve-(active.includes(id)?minutes:0),0,c);}return cap?maxPauseRate()*(1-left/cap):0;}
-function inheritedRate(){return projectedRate();}
-function skillRechargeRate(sk){return 0;}
-function segmentGain(minutes,active){const cuts=[0,minutes];for(const id of active){const r=state.skills[id].reserve;if(r>0&&r<minutes)cuts.push(r);}cuts.sort((a,b)=>a-b);let gain=0;for(let i=1;i<cuts.length;i++)gain+=(cuts[i]-cuts[i-1])/60*(projectedRate(cuts[i],active)+projectedRate(cuts[i-1],active))/2;return gain;}
-function pauseGainFor(id,minutes){
- if(!state.skills[id])return 0;const original=state;try{state=JSON.parse(JSON.stringify(original));for(const [sid] of specs)state.skills[sid].running=sid===id;state.sleep.sleeping=false;state.pauseTarget=null;state.levelUpTarget=null;state.drainTarget=null;const before=state.pause.reserve;advance(minutes,Date.now());return state.pause.reserve-before;}finally{state=original;}
-}
-save();
-function planFifteen(id){
- const sk=state.skills[id];if(!sk)return null;
- const maximum=pauseGainFor(id,id==='travail'?1440:Math.max(0,sk.reserve));
- if(maximum<15-1e-7)return {possible:false,maximum};
- let lo=0,hi=id==='travail'?1440:Math.max(0,sk.reserve);
- for(let i=0;i<32;i++){const mid=(lo+hi)/2;if(pauseGainFor(id,mid)>=15)hi=mid;else lo=mid}
- return {possible:true,minutes:hi,maximum};
-}
+function share(t=Date.now()){return ((new Date(t).getDay()+6)%7+1)/8;}
+function split(sk,t){const day=dayStart(t);if(sk.mixDay!==day||!Number.isFinite(sk.restLeft)){sk.mixDay=day;sk.restLeft=Math.max(0,sk.reserve)*share(t);sk.practiceLeft=Math.max(0,sk.reserve)-sk.restLeft;}return sk;}
+function inheritedRate(){return 0;} function maxPauseRate(){return 0;} function planFifteen(){return null;}
+function skillRechargeRate(){return 0;}
+if(!state.mixedV1){state.mixedV1=true;state.pause={reserve:0,running:false};state.pomodoro={phase:'idle',end:0};for(const [id] of specs){state.skills[id].running=false;split(state.skills[id],Date.now());}state.updated=Date.now();}
 function queueOrder(){const ids=cycleIds;const old=Array.isArray(state.pomoOrder)?state.pomoOrder:[];return [...new Set([...old.filter(id=>ids.includes(id)),...ids])];}
 function nextQueued(after){const order=queueOrder();const i=order.indexOf(after);const rotated=i<0?order:[...order.slice(i+1),...order.slice(0,i+1)];return rotated.find(id=>state.skills[id].reserve>1e-8);}
 function selectQueued(after){const id=nextQueued(after);if(id){state.skills[id].running=true;return true;}return false;}
 function drawQueue(){const order=queueOrder();const locked=state.pomodoro?.phase!=='idle'&&!!state.pomodoro?.phase;const html=order.map((id,i)=>{const spec=specs.find(x=>x[0]===id);return `<div class="line" style="padding:5px 0"><span>${i+1}. ${spec[1]} ${spec[2]}</span><span><button class="secondary" data-q="${i}" data-dir="-1" ${locked||i===0?'disabled':''}>↑</button> <button class="secondary" data-q="${i}" data-dir="1" ${locked||i===order.length-1?'disabled':''}>↓</button></span></div>`;}).join('');if($('#pomo-queue').innerHTML!==html)$('#pomo-queue').innerHTML=html;}
 function advance(minutes,from){
- if(minutes<=0)return;
- if(state.sleep.sleeping){for(const [id] of specs)state.skills[id].running=false;state.pause.running=false;state.pauseTarget=null;state.levelUpTarget=null;state.drainTarget=null;}
- let remaining=minutes,guard=0;
- while(remaining>1e-8&&guard++<100){
-  const active=specs.filter(([id])=>state.skills[id].running);
-  const p=state.pause;
-  if(active.length){
-   p.running=false;
-   // Fractionner à l'instant précis du prochain passage de niveau en mode Level Up.
-   const target=state.levelUpTarget;
-   const drain=state.drainTarget;
-   let step=remaining;
-   {for(const [id] of active){if(id!=='travail')step=Math.min(step,Math.max(0,state.skills[id].reserve));}if(step<=1e-8){for(const [id] of active){if(id!=='travail'&&state.skills[id].reserve<=1e-8)state.skills[id].running=false;}continue;}}
-   for(const [id] of active){const sk=state.skills[id];step=Math.min(step,Math.max(1e-8,sk.level+1-sk.xp-safe(sk.fraction,0)));}
-   if(drain&&drain.id!=='travail'&&active.some(([id])=>id===drain.id)){
-    step=Math.min(step,Math.max(0,state.skills[drain.id].reserve));
-   }
-   if(target&&active.some(([id])=>id===target.id)){
-    const sk=state.skills[target.id];
-    // La cible est le prochain niveau : arrêter à la dernière fraction d’XP.
-    step=Math.min(step,Math.max(0,sk.level+1-sk.xp-safe(sk.fraction,0)));
-   }
-   if(step<=1e-8){if(target){state.skills[target.id].running=false;state.levelUpTarget=null;}if(drain){state.skills[drain.id].running=false;state.drainTarget=null;}continue;}
-   // Intégrer le taux instantané pendant la pratique : il croît à mesure
-   // que les réserves actives se vident (moyenne exacte sur ce segment).
-
-
-   p.reserve+=segmentGain(step,active.map(([id])=>id));
-   for(const [id] of active){
-    const sk=state.skills[id];sk.reserve-=step;if(id!=='travail')sk.reserve=Math.max(0,sk.reserve);const emptied=id!=='travail'&&sk.reserve<=1e-8;
-    const gain=step+safe(sk.fraction,0),whole=Math.floor(gain+1e-8);
-    sk.fraction=gain-whole;sk.xp+=whole;
-    while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++;recordLevelUp(id)}
-    if(emptied){sk.running=false;}
-
-   }
-   if(state.levelUpTarget){
-    const t=state.levelUpTarget;
-    if(state.skills[t.id].level>=t.level){
-     state.skills[t.id].running=false;
-     state.levelUpTarget=null;
-    }
-   }
-   if(state.drainTarget){const d=state.drainTarget;if(state.skills[d.id].reserve<=1e-8){state.skills[d.id].reserve=0;state.skills[d.id].running=false;state.drainTarget=null;}}
-   // Les autres compétences récupèrent simultanément, y compris en déficit.
-   // Le taux est proportionnel à l'éveil (intégration par moyenne du segment).
-   const r0=awakeRatio(),r1=clamp(r0+(state.sleep.sleeping?step/state.sleep.hours/60:-step/1020),0,1);
-
-
-   if(state.pomodoro?.phase==='practice'){for(const [id] of active){if(id!=='travail'&&state.skills[id].running&&state.skills[id].reserve<=1e-8){state.skills[id].running=false;}}}
-   remaining-=step;
-  }else{
-   // Au repos : les compétences récupèrent, mais Pause ne génère rien.
-   // Si Pause est utilisée, elle dépense seulement sa réserve existante.
-   // Régénération en 24 h de repos, sauf pendant une pratique.
-   {
-    const r0=awakeRatio(),r1=clamp(r0+(state.sleep.sleeping?remaining/state.sleep.hours/60:-remaining/1020),0,1);
-
-   }
-   if(p.running){
-    p.reserve=Math.max(0,p.reserve-remaining);
-    if(p.reserve<=1e-8){p.reserve=0;p.running=false}
-   }
-   remaining=0;
-  }
- }
+ if(minutes<=0||state.sleep.sleeping)return;
+ const pm=state.pomodoro;const rest=pm?.phase==='rest';const ids=rest?[pm.id]:specs.filter(([id])=>state.skills[id].running).map(x=>x[0]);
+ for(const id of ids){const sk=split(state.skills[id],from);const key=rest?'restLeft':'practiceLeft';const amount=id==='travail'&&!rest?minutes:Math.min(minutes,Math.max(0,sk[key]));sk[key]-=amount;sk.reserve-=amount;if(id!=='travail')sk.reserve=Math.max(0,sk.reserve);const gain=amount+safe(sk.fraction,0),whole=Math.floor(gain+1e-8);sk.fraction=gain-whole;sk.xp+=whole;while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++;recordLevelUp(id);}if(!rest&&id!=='travail'&&sk.practiceLeft<=1e-8)sk.running=false;}
 }
 function stopActivities(){for(const [id] of specs)state.skills[id].running=false;state.pauseTarget=null;state.levelUpTarget=null;state.drainTarget=null;state.pause.running=false;}
 function workPlan(t){const w=state.workSchedule;return w?.enabled&&Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.end>w.start&&w.end>t?{start:w.start,end:w.end,done:false}:null;}
+function nextMidnight(t){const d=new Date(dayStart(t));d.setDate(d.getDate()+1);return +d;}
+function phaseStart(t,id,phase,round,work,after,preferred){const sk=split(state.skills[id],t);const duration=phase==='rest'?sk.restLeft:id==='travail'?(work.end-t)/60000:sk.practiceLeft;const end=Math.min(t+Math.max(0,duration)*60000,nextMidnight(t),work&&!work.done&&id!=='travail'?work.start:Infinity);state.pomodoro={phase,id,round,work,after,preferred,duration,restDuration:duration,end,adaptive:true};if(phase==='practice')sk.running=true;}
 function startQueued(t,after,round,work=state.pomodoro?.work,preferred=null){
- const id=state.levelCycle.round===round?(preferred&&state.skills[preferred]?.reserve>1e-8?preferred:nextQueued(after)):null;
  if(state.levelCycle.round!==round){state.pomodoro={phase:'idle',end:0};return;}
- if(work&&!work.done&&t>=work.start){if(t<work.end){state.pomodoro={phase:'practice',id:'travail',round,work,after,preferred,duration:(work.end-t)/60000,end:work.end,adaptive:true,queued:true};state.skills.travail.running=true;return;}work.done=true;}
- if(!id){if(work&&!work.done){state.pomodoro={phase:'wait',id:'travail',round,work,after,preferred,duration:(work.start-t)/60000,end:work.start};return;}state.pomodoro={phase:'idle',end:0};return;}
- const duration=state.skills[id].reserve;state.pomodoro={phase:'practice',end:Math.min(t+duration*60000,work&&!work.done?work.start:Infinity),duration,queued:true,adaptive:true,id,round,work};state.skills[id].running=true;
+ if(work&&!work.done&&t>=work.start){if(t<work.end){phaseStart(t,'travail','practice',round,work,after,preferred);return;}work.done=true;}
+ const id=preferred&&state.skills[preferred]?.reserve>1e-8?preferred:nextQueued(after);
+ if(!id){if(work&&!work.done){state.pomodoro={phase:'wait',id:'travail',round,work,after,preferred,end:work.start,duration:(work.start-t)/60000};return;}state.pomodoro={phase:'idle',end:0};return;}
+ const sk=split(state.skills[id],t);phaseStart(t,id,sk.practiceLeft>1e-8?'practice':'rest',round,work,after,preferred);
 }
-function pomoBoundary(t){const p=state.pomodoro;if(!p||p.phase==='idle'||t<p.end)return;stopActivities();if(state.sleep.sleeping){state.pomodoro={phase:'idle',end:0};return;}
- const w=p.work;if(w&&!w.done&&t>=w.start&&p.id!=='travail'){startQueued(t,p.id,p.round,w,p.phase==='practice'?p.id:null);return;}
+function pomoBoundary(t){const p=state.pomodoro;if(!p||p.phase==='idle'||t+0.001<p.end)return;stopActivities();if(state.sleep.sleeping||state.levelCycle.round!==p.round){state.pomodoro={phase:'idle',end:0};return;}const w=p.work;
  if(p.phase==='wait'){startQueued(t,p.after,p.round,w,p.preferred);return;}
- if(p.phase==='practice'){if(p.id==='travail'&&w){w.done=true;if(state.workSchedule)state.workSchedule.enabled=false;}if(state.pause.reserve>1e-8){p.phase='rest';p.restDuration=state.pause.reserve;p.end=Math.min(t+p.restDuration*60000,w&&!w.done?w.start:Infinity);state.pause.running=true;return;}}
+ if(w&&!w.done&&t>=w.start&&p.id!=='travail'){startQueued(t,p.id,p.round,w,p.id);return;}
+ const sk=split(state.skills[p.id],t);
+ if(p.id==='travail'&&p.phase==='practice'&&w&&t<w.end){phaseStart(t,p.id,'practice',p.round,w,p.after,p.preferred);return;}
+ if(p.id==='travail'&&p.phase==='practice'&&w){w.done=true;if(state.workSchedule)state.workSchedule.enabled=false;}
+ if(p.id!=='travail'&&sk.practiceLeft>1e-8){phaseStart(t,p.id,'practice',p.round,w,p.after,p.preferred);return;}
+ if(sk.restLeft>1e-8){phaseStart(t,p.id,'rest',p.round,w,p.after,p.preferred);return;}
  startQueued(t,p.id==='travail'?p.after:p.id,p.round,w,p.id==='travail'?p.preferred:null);
 }
 function previewCycle(now){
  const original=state, rows=[];let t=now,practice=0,rest=0,wait=0;
  try{state=JSON.parse(JSON.stringify(original));stopActivities();state.sleep.sleeping=false;state.pomodoro={phase:'idle',end:0};const round=state.levelCycle.round;startQueued(t,undefined,round,workPlan(t));
- for(let i=0;i<32&&state.pomodoro.phase!=='idle';i++){
+ for(let i=0;i<256&&state.pomodoro.phase!=='idle';i++){
   const p=state.pomodoro, end=p.end, minutes=(end-t)/60000, phase=p.phase, id=p.id, rate=inheritedRate();
   if(!Number.isFinite(end)||minutes<0)break;
   advance(minutes,t);rows.push({phase,id,start:t,end,minutes,rate,after:inheritedRate()});if(phase==='practice')practice+=minutes;else if(phase==='rest')rest+=minutes;else wait+=minutes;
@@ -239,8 +170,8 @@ function drawPreview(){
  const panel=$('#preview-details');if(!panel.open)return;
  if(state.pomodoro?.phase&&state.pomodoro.phase!=='idle'){ $('#preview-summary').textContent='Prévisualisation disponible avant le démarrage du cycle.';$('#preview-phases').innerHTML='';return;}
  const now=Date.now(), plan=previewCycle(now), clock=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
- $('#preview-summary').innerHTML=plan.rows.length?`<strong>Fin prévue : ${clock(plan.end)}</strong><br>Pratique : ${fmt(plan.practice)} · Pause : ${fmt(plan.rest)} · Attente : ${fmt(plan.wait)}<br>Total : ${fmt(plan.practice+plan.rest+plan.wait)}<br>Taux final : ${plan.rate.toFixed(3)} min/h${!plan.complete?'<br>Attention : les réserves disponibles ne suffisent pas à terminer le cycle des niveaux.':''}${!plan.finished?'<br>Prévision incomplète.':''}`:'Aucune réserve disponible.';
- $('#preview-phases').innerHTML=plan.rows.map(r=>`<div class="preview-row ${r.phase==='rest'?'rest':''}"><div class="line"><strong>${r.phase==='rest'?'☕ Pause':r.phase==='wait'?'⏳ Attente du travail':specs.find(x=>x[0]===r.id)[1]+' '+specs.find(x=>x[0]===r.id)[2]}</strong><span>${fmt(r.minutes)}</span></div><small>${clock(r.start)} → ${clock(r.end)}</small><small>Taux : ${r.rate.toFixed(3)} → ${r.after.toFixed(3)} min/h</small></div>`).join('');
+ $('#preview-summary').innerHTML=plan.rows.length?`<strong>Fin prévue : ${clock(plan.end)}</strong><br>Pratique : ${fmt(plan.practice)} · Pause : ${fmt(plan.rest)} · Attente : ${fmt(plan.wait)}<br>Total : ${fmt(plan.practice+plan.rest+plan.wait)}<br>Répartition selon le jour${!plan.complete?'<br>Attention : les réserves disponibles ne suffisent pas à terminer le cycle des niveaux.':''}${!plan.finished?'<br>Prévision incomplète.':''}`:'Aucune réserve disponible.';
+ $('#preview-phases').innerHTML=plan.rows.map(r=>`<div class="preview-row ${r.phase==='rest'?'rest':''}"><div class="line"><strong>${r.phase==='rest'?'☕ Pause':r.phase==='wait'?'⏳ Attente du travail':specs.find(x=>x[0]===r.id)[1]+' '+specs.find(x=>x[0]===r.id)[2]}</strong><span>${fmt(r.minutes)}</span></div><small>${clock(r.start)} → ${clock(r.end)}</small></div>`).join('');
 }
 function update(){
 
@@ -351,7 +282,7 @@ function fmt(n){const sign=n<0?'-':'';const sec=Math.floor(Math.abs(n)*60);retur
 function levelUpRemaining(sk){return Math.max(0,sk.level+1-sk.xp-safe(sk.fraction,0));}
 function render(){
  update();sleepDisplay();renderLevelCycle();drawPreview();$('#work-enabled').checked=!!state.workSchedule?.enabled;const locked=state.pomodoro?.phase!=='idle'&&!!state.pomodoro?.phase;for(const k of ['work-enabled','work-start','work-end'])$('#'+k).disabled=locked;$('#work-note').textContent=state.workSchedule?.enabled&&!workPlan(Date.now())?'Renseigner une plage valide dont la fin est future.':'Horaire prioritaire ; reprise du cycle après la Pause.';
- const pm=state.pomodoro||{phase:'idle',end:0};drawQueue();const ds=$('#dial-skill');const id=pm.phase==='idle'?(nextQueued()||(workPlan(Date.now())?'travail':null)):pm.id;if(id)ds.value=id;const chosen=state.skills[id];const left=pm.phase==='idle'?(chosen?.reserve||0):Math.max(0,(pm.end-Date.now())/60000);const ratio=pm.phase==='idle'?1:clamp(left/(pm.phase==='rest'?pm.restDuration:pm.duration),0,1);$('#pomo-phase').textContent=pm.phase==='practice'?'Pratique':pm.phase==='rest'?'Pause':pm.phase==='wait'?'Attente du travail':'Prêt';$('#pomo-time').textContent=fmt(left);$('#pomo-start').disabled=pm.phase!=='idle'||state.sleep.sleeping||!id;$('#pomo-stop').disabled=pm.phase==='idle';ds.disabled=true;$('#dial-reserve').textContent=pm.phase==='rest'?'Pause restante : '+fmt(state.pause.reserve):pm.id==='travail'?'Horaire planifié':'Réserve : '+fmt(chosen?.reserve||0);$('#dial-fill').style.width=(ratio*100)+'%';$('#dial-action').textContent=pm.phase==='idle'?'▶':'■';$('#dial-action').disabled=pm.phase==='idle'&&(state.sleep.sleeping||!id);$('#pomo-dial').style.setProperty('--progress',(ratio*100)+'%');$('#pomo-dial').style.setProperty('--phase-color',pm.phase==='practice'?'#ef4444':pm.phase==='rest'?'#22c55e':'#b69aff');
+ const pm=state.pomodoro||{phase:'idle',end:0};drawQueue();const ds=$('#dial-skill');const id=pm.phase==='idle'?(nextQueued()||(workPlan(Date.now())?'travail':null)):pm.id;if(id)ds.value=id;const chosen=state.skills[id];const left=pm.phase==='idle'?(chosen?.reserve||0):Math.max(0,(pm.end-Date.now())/60000);const ratio=pm.phase==='idle'?1:clamp(left/(pm.phase==='rest'?pm.restDuration:pm.duration),0,1);$('#pomo-phase').textContent=pm.phase==='practice'?'Pratique':pm.phase==='rest'?'Pause':pm.phase==='wait'?'Attente du travail':'Prêt';$('#pomo-time').textContent=fmt(left);$('#pomo-start').disabled=pm.phase!=='idle'||state.sleep.sleeping||!id;$('#pomo-stop').disabled=pm.phase==='idle';ds.disabled=true;$('#dial-reserve').textContent=pm.phase==='rest'?'Pause restante : '+fmt(left):pm.id==='travail'?'Horaire planifié':'Réserve : '+fmt(chosen?.reserve||0);$('#dial-fill').style.width=(ratio*100)+'%';$('#dial-action').textContent=pm.phase==='idle'?'▶':'■';$('#dial-action').disabled=pm.phase==='idle'&&(state.sleep.sleeping||!id);$('#pomo-dial').style.setProperty('--progress',(ratio*100)+'%');$('#pomo-dial').style.setProperty('--phase-color',pm.phase==='practice'?'#ef4444':pm.phase==='rest'?'#22c55e':'#b69aff');
  const active=specs.filter(([id])=>state.skills[id].running).map(([, ,name])=>name);
  $('#status').textContent=active.length?'▶ Pratique : '+active.join(', '):state.pause.running?'☕ Pause en cours':'🌱 Au repos';
  $('#clock').textContent=new Date().toLocaleTimeString('fr-FR');
@@ -362,11 +293,8 @@ function render(){
  const ordered=specs.slice().sort((a,b)=>state.skills[b[0]].reserve/state.skills[b[0]].level-state.skills[a[0]].reserve/state.skills[a[0]].level);
  $('#skills').innerHTML=ordered.map(([id,emoji,name])=>{
   const s=state.skills[id],work=id==='travail',cap=Math.max(0.001,safe(s.reserveCap,s.level+1-s.xp)),rawPercent=100*s.reserve/cap,p=clamp(rawPercent,0,100);
-  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>${'Réserve : '+fmt(s.reserve)+' / '+fmt(cap)}</span><span>${rawPercent.toFixed(1)+' %'}</span></div>${'<div class="bar"><div class="fill" style="width:'+p+'%"></div></div>'}<div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':work?'Déficit autorisé · facultatif':'Recharge en fin de cycle'}</span></div><div class="line" style="gap:8px;flex-wrap:wrap"><button data-id="${id}" ${state.sleep.sleeping||(pm.phase==='practice'&&pm.adaptive)||(pm.phase==='rest'||pm.phase==='wait')||(pm.phase==='practice'&&!work&&s.reserve<=1e-8)?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button><button class="secondary" data-drain="${id}" ${pm.phase!=='idle'||state.sleep.sleeping||s.running||active.length||state.pause.running||work||s.reserve<=0?'disabled':''}>🔋 Vider la réserve</button><button class="secondary" data-levelup="${id}" ${pm.phase!=='idle'||state.sleep.sleeping||s.running||active.length||state.pause.running?'disabled':''}>${state.levelUpTarget?.id===id?'⏫ Level Up en cours':'⏫ Level Up'}</button></div><p class="note">${'Level Up : '+fmt(levelUpRemaining(s))+' avant niveau '+(s.level+1)}</p></section>`;
- }).join('')+(()=>{
-  const p=state.pause,rate=inheritedRate();
-  return `<section class="card"><div class="head"><strong>☕ Pause</strong><span class="pill">Sans plafond</span></div><div class="line note"><span>Réserve : ${fmt(p.reserve)}</span><span>+${rate.toFixed(3)} min/h</span></div><div class="bar"><div class="fill" style="width:${Math.min(100,p.reserve/60*100)}%"></div></div><div class="line note"><span>${p.running?'En pause':'Recharge uniquement pendant la pratique'}</span><span>Maximum : ${maxPauseRate().toFixed(3)} min/h</span></div><button data-pause="1" class="${p.running?'stop':''}" ${pm.phase!=='idle'||!p.running&&(p.reserve<=0||active.length||state.sleep.sleeping)?'disabled':''}>${p.running?'⏸ Arrêter':'▶ Prendre une pause'}</button><p class="note">Taux dynamique selon les neuf réserves consommées. Le déficit du travail compte comme une réserve vide. Les huit autres compétences valident le cycle.</p></section>`;
- })();
+  return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>${'Réserve : '+fmt(s.reserve)+' / '+fmt(cap)}</span><span>${rawPercent.toFixed(1)+' %'}</span></div>${(()=>{split(s,Date.now());return `<div class="bar" style="display:flex"><div style="background:#ef4444;width:${clamp(s.practiceLeft/cap*100,0,100)}%"></div><div style="background:#22c55e;width:${clamp(s.restLeft/cap*100,0,100)}%"></div></div><div class="line note"><span>Pratique : ${fmt(s.practiceLeft)}</span><span>Pause : ${fmt(s.restLeft)}</span></div>`})()}<div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':work?'Déficit autorisé · facultatif':'Recharge en fin de cycle'}</span></div><div class="line" style="display:none"><button data-id="${id}" ${state.sleep.sleeping||(pm.phase==='practice'&&pm.adaptive)||(pm.phase==='rest'||pm.phase==='wait')||(pm.phase==='practice'&&!work&&s.reserve<=1e-8)?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button><button class="secondary" data-drain="${id}" ${pm.phase!=='idle'||state.sleep.sleeping||s.running||active.length||state.pause.running||work||s.reserve<=0?'disabled':''}>🔋 Vider la réserve</button><button class="secondary" data-levelup="${id}" ${pm.phase!=='idle'||state.sleep.sleeping||s.running||active.length||state.pause.running?'disabled':''}>${state.levelUpTarget?.id===id?'⏫ Level Up en cours':'⏫ Level Up'}</button></div><p class="note">${'Level Up : '+fmt(levelUpRemaining(s))+' avant niveau '+(s.level+1)}</p></section>`;
+ }).join('');
 }
 document.addEventListener('click',e=>{if(!e.target.closest('button[data-reset-rate]'))return;if(!confirm('Réinitialiser le taux de Pause à zéro ? La réserve sera conservée.'))return;update();state.pauseRate=0;save();render();});
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;update();const s=state.skills[b.dataset.id];if(!s||(state.pomodoro?.phase==='practice'&&state.pomodoro.adaptive)||(state.pomodoro?.phase==='rest'||state.pomodoro?.phase==='wait')||(state.pomodoro?.phase==='practice'&&b.dataset.id!=='travail'&&s.reserve<=1e-8))return;if(state.pomodoro?.phase==='practice'&&!s.running)stopActivities();s.running=!state.sleep.sleeping&&!s.running;state.pauseTarget=null;state.levelUpTarget=null;state.drainTarget=null;if(s.running){state.pause.running=false}save();render()});document.addEventListener('click',e=>{const b=e.target.closest('button[data-drain]');if(!b)return;update();const id=b.dataset.drain,sk=state.skills[id];if(!sk||id==='travail'||state.sleep.sleeping||sk.reserve<=0||state.pause.running||specs.some(([sid])=>state.skills[sid].running))return;state.pauseTarget=null;state.levelUpTarget=null;state.drainTarget={id};sk.running=true;state.updated=Date.now();save();render()});document.addEventListener('click',e=>{const b=e.target.closest('button[data-levelup]');if(!b)return;update();const id=b.dataset.levelup,sk=state.skills[id];if(!sk||state.sleep.sleeping||state.pause.running||specs.some(([sid])=>state.skills[sid].running))return;state.pauseTarget=null;state.drainTarget=null;state.levelUpTarget={id,level:sk.level+1};sk.running=true;state.updated=Date.now();save();render()});document.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;update();const id=b.dataset.target,plan=planFifteen(id);if(state.sleep.sleeping||!plan?.possible||state.pause.running||specs.some(([sid])=>state.skills[sid].running))return;state.skills[id].running=true;state.levelUpTarget=null;state.drainTarget=null;state.pauseTarget={id,stopAt:Date.now()+plan.minutes*60000};state.updated=Date.now();save();render()});document.addEventListener('click',e=>{if(!e.target.closest('button[data-pause]'))return;update();if(state.pomodoro?.phase&&state.pomodoro.phase!=='idle')return;const p=state.pause;const busy=Object.values(state.skills).some(s=>s.running);p.running=!state.sleep.sleeping&&!p.running&&!busy&&p.reserve>0;save();render()});$('#wake-plan').value=localInput(state.sleep.plannedWake);$('#sleep-hours').value=state.sleep.hours;
