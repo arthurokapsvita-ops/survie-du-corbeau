@@ -109,7 +109,7 @@ save();
 function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return +d;}
 if(!state.weekXpV1){state.weekXpV1=true;state.weekXp=676;state.weekXpStart=weekStart(Date.now());state.updated=Date.now();}
 function syncWeek(t){const w=weekStart(t);if(state.weekXpStart!==w){state.weekXpStart=w;state.weekXp=0;}}
-function share(t=Date.now()){syncWeek(t);const x=clamp(safe(state.weekXp,0)/600,0,7);return (1+3*x/7)/(4-3*x/7);}
+function share(t=Date.now()){syncWeek(t);const x=clamp(safe(state.weekXp,0)/600,0,7);return (4*x/7)/(4-3*x/7);}
 
 function split(sk,t){if(!sk.mixLocked){sk.practiceLeft=sk.reserve;sk.restLeft=0;sk.restRatio=state.dayPlan?.active?.ratio??share(t);}return sk;}
 if(!state.practiceOnlyV1){stopActivities();state.pomodoro={phase:'idle',end:0};for(const [id] of specs){const sk=state.skills[id];sk.reserve=id==='travail'||state.levelCycle.completed.includes(id)?0:levelUpRemaining(sk);sk.reserveCap=sk.reserve;sk.mixLocked=false;sk.restLeft=0;}state.practiceOnlyV1=true;state.updated=Date.now();}
@@ -293,7 +293,7 @@ function render(){
  const active=specs.filter(([id])=>state.skills[id].running).map(([, ,name])=>name);
  $('#status').textContent=active.length?'▶ Pratique : '+active.join(', '):state.pause.running?'☕ Pause en cours':'🌱 Au repos';
  const d=draftDay();$('#day-status').textContent=state.dayPlan.waiting?'Attente du prochain cycle de 24h00':state.dayPlan.next?'Prochain cycle verrouillé':'Cycle journalier actif';$('#day-info').textContent=state.dayPlan.next?'Paramètres enregistrés.':d.valid?'Pratique disponible : '+fmt(d.budget)+' · Pause intégrale':'Cycle impossible ou horaires non renseignés : vérifier le réveil, le travail et le ratio.';$('#day-lock').disabled=pm.phase!=='preSleep'||!!state.dayPlan.next||!d.valid;$('#pomo-start').disabled ||= state.dayPlan.waiting;$('#dial-action').disabled ||= state.dayPlan.waiting&&pm.phase==='idle';$('#clock').textContent=new Date().toLocaleTimeString('fr-FR');
- syncWeek(Date.now());const wx=3*clamp(safe(state.weekXp,0)/4200,0,1);$('#total').textContent='XP semaine : '+state.weekXp+' · Ratio '+(4-wx).toFixed(3)+' : '+(1+wx).toFixed(3)+' · '+(state.weekXp>=4200?'Maximum atteint':(600-state.weekXp%600)+' XP avant palier');
+ syncWeek(Date.now());const wx=3*clamp(safe(state.weekXp,0)/4200,0,1);$('#total').textContent='XP semaine : '+state.weekXp+' · Ratio '+(4-wx).toFixed(3)+' : '+(4*wx/3).toFixed(3)+' · '+(state.weekXp>=4200?'Maximum atteint':(600-state.weekXp%600)+' XP avant palier');
  const c=state.cigarettes;
  $('#cig-info').textContent=c.stock?'🚬 '+c.stock+' disponible'+(c.stock>1?'s':''):'🚬 '+fmt(Math.max(0,(c.nextAt-Date.now())/60000));
  $('#cig-use').disabled=c.stock<1;
