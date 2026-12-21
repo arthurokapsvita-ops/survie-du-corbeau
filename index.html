@@ -29,7 +29,9 @@ state.sleep.sleeping=!!state.sleep.sleeping;
 state.sleep.wokeAt=safe(state.sleep.wokeAt,Date.now());
 state.sleep.sleptAt=state.sleep.sleptAt==null?null:safe(state.sleep.sleptAt,null);
 state.sleep.plannedWake=state.sleep.plannedWake==null?null:safe(state.sleep.plannedWake,null);
-state.sleep.hours=7;delete state.sleep.awakeReserve;
+state.sleep.hours=7;
+if(state.pomodoro.phase==='preSleep'&&Number.isFinite(state.sleep.plannedWake)&&rawBedtime(Date.now())>Date.now()){state.pomodoro.end=rawBedtime(Date.now());if(state.dayPlan.next)state.dayPlan.next=buildDay(state.sleep.plannedWake,state.dayPlan.next.work,Date.now());}
+delete state.sleep.awakeReserve;
 function localInput(t){if(!Number.isFinite(t))return '';const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
 function sleepDisplay(){
  const z=state.sleep,p=state.pomodoro,now=Date.now(),target=z.plannedWake;
@@ -115,7 +117,7 @@ function split(sk,t){if(!sk.mixLocked){sk.practiceLeft=sk.reserve;sk.restLeft=0;
 if(!state.practiceOnlyV1){stopActivities();state.pomodoro={phase:'idle',end:0};for(const [id] of specs){const sk=state.skills[id];sk.reserve=id==='travail'||state.levelCycle.completed.includes(id)?0:levelUpRemaining(sk);sk.reserveCap=sk.reserve;sk.mixLocked=false;sk.restLeft=0;}state.practiceOnlyV1=true;state.updated=Date.now();}
 function rawBedtime(t){return Number.isFinite(state.sleep.plannedWake)?state.sleep.plannedWake-25200000:Infinity;}
 function bedtime(t){const p=state.pomodoro;return ['preSleep','sleep','postSleep'].includes(p.phase)?Infinity:Math.max(t,rawBedtime(t)-3600000);}
-function fixedRest(t,phase,previous){stopActivities();state.pomodoro={...previous,phase,previous,end:t+3600000,duration:60,restDuration:60};}
+function fixedRest(t,phase,previous){stopActivities();state.pomodoro={...previous,phase,previous,end:phase==='preSleep'?Math.max(t,rawBedtime(t)):t+3600000,duration:phase==='preSleep'?Math.max(0,(rawBedtime(t)-t)/60000):60,restDuration:60};}
 function beginSleep(t){if(state.dayPlan.next){state.dayPlan.next=buildDay(t+25200000,state.dayPlan.next.work,t);state.dayPlan.next.frozen=true;}const z=state.sleep,p=state.pomodoro;stopActivities();z.sleeping=true;z.sleptAt=t;const end=t+7*3600000;state.pomodoro={phase:'sleep',id:p.id,round:p.round,previous:p.previous,end,duration:(end-t)/60000};}
 function resumePhase(t,q){if(!q||q.phase==='idle'){state.pomodoro={phase:'idle',end:0};return;}state.pomodoro=q;if(q.phase==='workRest'){phaseStart(t,'travail','workRest',q.round,q.work,q.after,q.preferred);return;}if(q.phase==='wait'){startQueued(t,q.after,q.round,q.work,q.preferred);return;}if(q.id==='travail'&&q.phase==='practice'&&t>=q.work.end){q.work.done=true;phaseStart(t,'travail','workRest',q.round,q.work,q.after,q.preferred);return;}phaseStart(t,q.id,q.phase,q.round,q.work,q.after,q.preferred);}
 function finishSleep(t){const z=state.sleep,p=state.pomodoro;z.sleeping=false;z.wokeAt=t;z.sleptAt=null;z.plannedWake=t+86400000;activateDay(t);fixedRest(t,'postSleep',{phase:'idle'});}
@@ -158,21 +160,21 @@ function pomoBoundary(t){const p=state.pomodoro;if(!p||['idle','sleep','preSleep
 }
 function previewCycle(now){
  const original=state, rows=[];let t=now,practice=0,rest=0,wait=0,sleep=0;const horizon=now+86400000;
- try{state=JSON.parse(JSON.stringify(original));if(state.pomodoro.phase==='preSleep'){state.dayPlan.next=draftDay();}if(!state.pomodoro.phase||state.pomodoro.phase==='idle'){stopActivities();if(!state.sleep.sleeping&&!state.dayPlan.waiting)startQueued(t,undefined,state.levelCycle.round,workPlan(t));}
+ try{state=JSON.parse(JSON.stringify(original));if(state.pomodoro.phase==='preSleep'){state.dayPlan.next=draftDay();state.pomodoro.end=Math.max(now,rawBedtime(now));}if(!state.pomodoro.phase||state.pomodoro.phase==='idle'){stopActivities();if(!state.sleep.sleeping&&!state.dayPlan.waiting)startQueued(t,undefined,state.levelCycle.round,workPlan(t));}
  for(let i=0;i<4096&&t<horizon&&state.pomodoro.phase!=='idle';i++){
   sleepBoundary(t);pomoBoundary(t);const p=state.pomodoro;if(p.phase==='idle')break;const end=Math.min(horizon,p.end,bedtime(t),nextMidnight(t)), minutes=(end-t)/60000, phase=p.phase,id=p.id;
   if(!Number.isFinite(end)||minutes<0)break;
   if(minutes>0){const last=rows[rows.length-1];if(last&&last.phase===phase&&last.id===id&&last.round===p.round&&last.end===t){last.end=end;last.minutes+=minutes;}else rows.push({phase,id,round:p.round,start:t,end,minutes});if(phase==='practice')practice+=minutes;else if(['rest','preSleep','postSleep','workRest'].includes(phase))rest+=minutes;else if(phase==='sleep')sleep+=minutes;else wait+=minutes;}
   advance(minutes,t);t=end;pomoBoundary(t);sleepBoundary(t);
  }
- return {rows,practice,rest,wait,sleep,end:t,complete:true,finished:t>=horizon};
+ return {rows,practice,rest,wait,sleep,end:t,complete:!state.dayPlan.waiting,finished:t>=horizon};
  }finally{state=original;}
 }
 function drawPreview(){
  const panel=$('#preview-details');if(!panel.open)return;
 
  const now=Date.now(), plan=previewCycle(now), clock=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
- $('#preview-summary').innerHTML=plan.rows.length?`<strong>Horizon prévu : ${clock(plan.end)}</strong><br>Pratique : ${fmt(plan.practice)} · Pause : ${fmt(plan.rest)} · Attente : ${fmt(plan.wait)} · Sommeil : ${fmt(plan.sleep)}<br>Total : ${fmt(plan.practice+plan.rest+plan.wait+plan.sleep)}<br>Ratio journalier verrouillé · cycles journaliers${!plan.complete?'<br>Attention : les réserves disponibles ne suffisent pas à terminer le cycle des niveaux.':''}${!plan.finished?'<br>Prévision incomplète.':''}`:'Aucune réserve disponible.';
+ $('#preview-summary').innerHTML=plan.rows.length?`<strong>Horizon prévu : ${clock(plan.end)}</strong><br>Pratique : ${fmt(plan.practice)} · Pause : ${fmt(plan.rest)} · Attente : ${fmt(plan.wait)} · Sommeil : ${fmt(plan.sleep)}<br>Total : ${fmt(plan.practice+plan.rest+plan.wait+plan.sleep)}<br>Ratio journalier verrouillé · cycles journaliers${!plan.complete?'<br>Cycle non activé : paramètres absents ou incompatibles (vérifier notamment le début du travail après la pause du réveil).':''}${!plan.finished?'<br>Prévision incomplète.':''}`:'Aucune réserve disponible.';
  $('#preview-phases').innerHTML=plan.rows.map(r=>`<div class="preview-row ${r.phase==='sleep'?'sleep':['rest','preSleep','postSleep','workRest'].includes(r.phase)?'rest':''}"><div class="line"><strong>${r.phase==='sleep'?'🌙 Sommeil':r.phase==='preSleep'?'☕ Pause avant sommeil':r.phase==='postSleep'?'☕ Pause après sommeil':r.phase==='workRest'?'☕ Pause après travail':r.phase==='rest'?'☕ Pause':r.phase==='wait'?'⏳ Attente du travail':specs.find(x=>x[0]===r.id)[1]+' '+specs.find(x=>x[0]===r.id)[2]}</strong><span>${fmt(r.minutes)}</span></div><small>${clock(r.start)} → ${clock(r.end)}</small></div>`).join('');
 }
 function update(){
@@ -284,7 +286,7 @@ function activateDay(t){
  for(const id of cycleIds){const sk=state.skills[id];sk.reserve=sk.reserveCap=d.active?.alloc[id]||0;sk.mixLocked=false;sk.restLeft=0;sk.practiceLeft=sk.reserve;}
  state.skills.travail.mixLocked=false;state.skills.travail.restLeft=0;state.workSchedule=d.active?.work||{enabled:false};
 }
-function draftDay(){const wake=state.pomodoro.phase==='preSleep'?state.pomodoro.end+7*3600000:state.sleep.plannedWake;const work={enabled:$('#work-enabled').checked,start:new Date($('#work-start').value).getTime(),end:new Date($('#work-end').value).getTime()};return buildDay(wake,work,Date.now());}function buildDay(wake,work,t){const ratio=share(t);const valid=Number.isFinite(wake)&&(!work.enabled||(work.start>=wake+3600000&&work.end>work.start&&work.end<=wake+16*3600000));const wm=work.enabled?(work.end-work.start)/60000:0;const budget=900/(1+ratio)-wm;const total=cycleIds.reduce((a,id)=>a+state.skills[id].level,0);return {wake,work,ratio,budget,valid:valid&&budget>0,alloc:Object.fromEntries(cycleIds.map(id=>[id,Math.max(0,budget)*state.skills[id].level/total]))};}
+function draftDay(){const wake=state.sleep.plannedWake;const work={enabled:$('#work-enabled').checked,start:new Date($('#work-start').value).getTime(),end:new Date($('#work-end').value).getTime()};return buildDay(wake,work,Date.now());}function buildDay(wake,work,t){const ratio=share(t);const valid=Number.isFinite(wake)&&(!work.enabled||(work.start>=wake+3600000&&work.end>work.start&&work.end<=wake+16*3600000));const wm=work.enabled?(work.end-work.start)/60000:0;const budget=900/(1+ratio)-wm;const total=cycleIds.reduce((a,id)=>a+state.skills[id].level,0);return {wake,work,ratio,budget,valid:valid&&budget>0,alloc:Object.fromEntries(cycleIds.map(id=>[id,Math.max(0,budget)*state.skills[id].level/total]))};}
 if(!state.dayPlan){stopActivities();state.pomodoro={phase:'idle',end:0};state.dayPlan={waiting:true,active:null,next:null};state.updated=Date.now();for(const id of cycleIds){state.skills[id].reserve=0;state.skills[id].reserveCap=0;state.skills[id].mixLocked=false;} }state.sleep.hours=7;
 if(!state.fixedSleepV2){state.fixedSleepV2=true;if(!["preSleep","sleep","postSleep"].includes(state.pomodoro.phase)&&state.sleep.plannedWake<Date.now()+28800000)state.sleep.plannedWake=null;}
 // Migration unique du ratio verrouillé vers la formule 8:0.
