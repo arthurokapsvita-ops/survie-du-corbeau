@@ -119,7 +119,11 @@ function save(){state.skills.travail.reserve=0;state.skills.travail.reserveCap=0
 save();
 // Taux de Pause piloté par les réserves globales.
 const awakeRatio=()=>clamp(safe(state.sleep.awakeReserve,17)/17,0,1);
-function share(t=Date.now()){const d=new Date(t),x=(d.getDay()+6)%7+(d.getHours()*60+d.getMinutes())/1440;return (1+x)/(8-x);}
+function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return +d;}
+if(!state.weekXpV1){state.weekXpV1=true;state.weekXp=676;state.weekXpStart=weekStart(Date.now());state.updated=Date.now();}
+function syncWeek(t){const w=weekStart(t);if(state.weekXpStart!==w){state.weekXpStart=w;state.weekXp=0;}}
+function share(t=Date.now()){syncWeek(t);const x=clamp(safe(state.weekXp,0)/600,0,7);return (1+x)/(8-x);}
+
 function split(sk,t){if(!sk.mixLocked){sk.practiceLeft=sk.reserve;sk.restLeft=0;sk.restRatio=share(t);}return sk;}
 if(!state.practiceOnlyV1){stopActivities();state.pomodoro={phase:'idle',end:0};for(const [id] of specs){const sk=state.skills[id];sk.reserve=id==='travail'||state.levelCycle.completed.includes(id)?0:levelUpRemaining(sk);sk.reserveCap=sk.reserve;sk.mixLocked=false;sk.restLeft=0;}state.practiceOnlyV1=true;state.updated=Date.now();}
 function sleepNeed(){return Math.max(0,17-state.sleep.awakeReserve)*state.sleep.hours/17*3600000;}
@@ -139,10 +143,11 @@ function nextQueued(after){const order=queueOrder();const i=order.indexOf(after)
 function selectQueued(after){const id=nextQueued(after);if(id){state.skills[id].running=true;return true;}return false;}
 function drawQueue(){const order=queueOrder();const locked=state.pomodoro?.phase!=='idle'&&!!state.pomodoro?.phase;const html=order.map((id,i)=>{const spec=specs.find(x=>x[0]===id);return `<div class="line" style="padding:5px 0"><span>${i+1}. ${spec[1]} ${spec[2]}</span><span><button class="secondary" data-q="${i}" data-dir="-1" ${locked||i===0?'disabled':''}>↑</button> <button class="secondary" data-q="${i}" data-dir="1" ${locked||i===order.length-1?'disabled':''}>↓</button></span></div>`;}).join('');if($('#pomo-queue').innerHTML!==html)$('#pomo-queue').innerHTML=html;}
 function advance(minutes,from){
+ syncWeek(from);
  if(minutes<=0||state.sleep.sleeping||['preSleep','postSleep'].includes(state.pomodoro.phase))return;
  if(['rest','workRest'].includes(state.pomodoro.phase)){const sk=state.skills[state.pomodoro.id];if(sk)sk.restLeft=Math.max(0,sk.restLeft-minutes);return;}
  const pm=state.pomodoro;const rest=pm?.phase==='rest';const ids=rest?[pm.id]:specs.filter(([id])=>state.skills[id].running).map(x=>x[0]);
- for(const id of ids){const sk=split(state.skills[id],from);const key=rest?'restLeft':'practiceLeft';const amount=id==='travail'&&!rest?minutes:Math.min(minutes,Math.max(0,sk[key]));sk.restLeft+=amount*sk.restRatio;if(id!=='travail'){sk[key]-=amount;sk.reserve-=amount;}if(id!=='travail')sk.reserve=Math.max(0,sk.reserve);const gain=amount+safe(sk.fraction,0),whole=Math.floor(gain+1e-8);sk.fraction=gain-whole;sk.xp+=whole;while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++;recordLevelUp(id);}if(!rest&&id!=='travail'&&sk.practiceLeft<=1e-8)sk.running=false;}
+ for(const id of ids){const sk=split(state.skills[id],from);const key=rest?'restLeft':'practiceLeft';const amount=id==='travail'&&!rest?minutes:Math.min(minutes,Math.max(0,sk[key]));sk.restLeft+=amount*sk.restRatio;if(id!=='travail'){sk[key]-=amount;sk.reserve-=amount;}if(id!=='travail')sk.reserve=Math.max(0,sk.reserve);const gain=amount+safe(sk.fraction,0),whole=Math.floor(gain+1e-8);sk.fraction=gain-whole;sk.xp+=whole;state.weekXp+=whole;while(sk.xp>=sk.level+1){sk.xp-=sk.level+1;sk.level++;recordLevelUp(id);}if(!rest&&id!=='travail'&&sk.practiceLeft<=1e-8)sk.running=false;}
 }
 function stopActivities(){for(const [id] of specs)state.skills[id].running=false;state.pauseTarget=null;state.levelUpTarget=null;state.drainTarget=null;state.pause.running=false;}
 function workPlan(t){const w=state.workSchedule;return w?.enabled&&Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.end>w.start&&w.end>t?{start:w.start,end:w.end,done:false}:null;}
@@ -297,13 +302,13 @@ function render(){
  const active=specs.filter(([id])=>state.skills[id].running).map(([, ,name])=>name);
  $('#status').textContent=active.length?'▶ Pratique : '+active.join(', '):state.pause.running?'☕ Pause en cours':'🌱 Au repos';
  $('#clock').textContent=new Date().toLocaleTimeString('fr-FR');
- $('#total').textContent='9 compétences · Pratique libre';
+ syncWeek(Date.now());const wx=clamp(safe(state.weekXp,0)/600,0,7);$('#total').textContent='XP semaine : '+state.weekXp+' · Ratio '+(8-wx).toFixed(3)+' : '+(1+wx).toFixed(3)+' · '+(state.weekXp>=4200?'Maximum atteint':(600-state.weekXp%600)+' XP avant palier');
  const c=state.cigarettes;
  $('#cig-info').textContent=c.stock?'🚬 '+c.stock+' disponible'+(c.stock>1?'s':''):'🚬 '+fmt(Math.max(0,(c.nextAt-Date.now())/60000));
  $('#cig-use').disabled=c.stock<1;
  const ordered=specs.slice().sort((a,b)=>state.skills[b[0]].reserve/state.skills[b[0]].level-state.skills[a[0]].reserve/state.skills[a[0]].level);
  $('#skills').innerHTML=ordered.map(([id,emoji,name])=>{
-  const s=state.skills[id],work=id==='travail';if(work)return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span>Niveau ${s.level}</span></div><p>XP : ${s.xp} / ${s.level+1} · Sans réserve · Pause selon le ratio hebdomadaire</p></section>`;const cap=Math.max(0.001,safe(s.reserveCap,s.level+1-s.xp)),rawPercent=100*s.reserve/cap,p=clamp(rawPercent,0,100);
+  const s=state.skills[id],work=id==='travail';if(work)return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span>Niveau ${s.level}</span></div><p>XP : ${s.xp} / ${s.level+1} · Sans réserve · Pause selon les XP hebdomadaires</p></section>`;const cap=Math.max(0.001,safe(s.reserveCap,s.level+1-s.xp)),rawPercent=100*s.reserve/cap,p=clamp(rawPercent,0,100);
   return `<section class="card"><div class="head"><strong>${emoji} ${name}</strong><span class="pill">Niveau ${s.level}</span></div><div class="line note"><span>${'Réserve : '+fmt(s.reserve)+' / '+fmt(cap)}</span><span>${rawPercent.toFixed(1)+' %'}</span></div><div class="bar"><div style="background:#ef4444;width:${p}%"></div></div><div class="line note"><span>Pratique : ${fmt(s.reserve)}</span><span>Pause prévue : ${fmt(s.mixLocked?s.restLeft+s.reserve*s.restRatio:s.reserve*share())}</span></div><div class="line note"><span>XP : ${s.xp} / ${s.level+1}</span><span>${s.running?'En pratique':work?'Déficit autorisé · facultatif':'Recharge en fin de cycle'}</span></div><div class="line" style="display:none"><button data-id="${id}" ${state.sleep.sleeping||(pm.phase==='practice'&&pm.adaptive)||(pm.phase==='rest'||pm.phase==='wait')||(pm.phase==='practice'&&!work&&s.reserve<=1e-8)?'disabled':''} class="${s.running?'stop':''}">${s.running?'⏸ Arrêter':'▶ Pratiquer'}</button><button class="secondary" data-drain="${id}" ${pm.phase!=='idle'||state.sleep.sleeping||s.running||active.length||state.pause.running||work||s.reserve<=0?'disabled':''}>🔋 Vider la réserve</button><button class="secondary" data-levelup="${id}" ${pm.phase!=='idle'||state.sleep.sleeping||s.running||active.length||state.pause.running?'disabled':''}>${state.levelUpTarget?.id===id?'⏫ Level Up en cours':'⏫ Level Up'}</button></div><p class="note">${'Level Up : '+fmt(levelUpRemaining(s))+' avant niveau '+(s.level+1)}</p></section>`;
  }).join('');
 }
