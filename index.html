@@ -5,9 +5,9 @@ const KEY='corbeau-simple-deficit-zero-v2', $=id=>document.getElementById(id), n
 function fresh(old){return {schema:"simple-zero-v2",skills:Object.fromEntries(specs.map(([id,n,l])=>{let x=old?.skills?.[id],level=Math.max(1,Math.floor(num(x?.level,l)));return [id,{level,xp:Math.max(0,Math.min(level-1e-8,num(x?.xp,0))),reserve:0}]})),bank:0,phase:'idle',remaining:0,selected:'sport',duration:45,updated:Date.now()}}
 let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null');if(!state){let old=JSON.parse(localStorage.getItem('corbeau-eveil-deficit-sommeil-v1')||'null');state=fresh(old)}}catch{state=fresh()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{$('msg').textContent='Stockage indisponible : exporte ta sauvegarde.'}}
-function rate(s){return Math.max(0,s.level-s.reserve)/24}
+function rate(s){return s.level/24}
 function recharge(m,except){for(let s of Object.values(state.skills))if(s!==except)s.reserve=Math.min(s.level,s.reserve+m*s.level/1440)}
-function practice(s,m){while(m>1e-9){let d=Math.min(m,s.level-s.xp),v=s.level/1440-1,missing=Math.max(0,s.level-s.reserve);let integral=v>0?missing*Math.min(d,missing/v)-v*Math.min(d,missing/v)**2/2:missing*d-v*d*d/2;state.bank+=Math.max(0,integral)/1440;s.reserve=Math.min(s.level,s.reserve+v*d);s.xp+=d;m-=d;if(s.xp>=s.level-1e-8){s.xp=0;s.level++}}}
+function practice(s,m){while(m>1e-9){let d=Math.min(m,s.level-s.xp),v=s.level/1440-1;state.bank+=rate(s)*d/60;s.reserve=Math.min(s.level,s.reserve+v*d);s.xp+=d;m-=d;if(s.xp>=s.level-1e-8){s.xp=0;s.level++}}}
 function beginRest(){state.phase=state.bank>1e-9?'rest':'idle';state.remaining=state.bank;}
 function advance(m){while(m>1e-9){if(state.phase==='idle'){recharge(m);break}let d=Math.min(m,state.remaining);if(state.phase==='practice'){let s=state.skills[state.selected];recharge(d,s);practice(s,d)}else{recharge(d);state.bank=Math.max(0,state.bank-d)}state.remaining-=d;m-=d;if(state.remaining<=1e-9){if(state.phase==='practice')beginRest();else{state.bank=0;state.remaining=0;state.phase='idle'}}}}
 function update(){let now=Date.now();advance(Math.max(0,now-state.updated)/60000);state.updated=now;save()}
