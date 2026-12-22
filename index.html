@@ -10,7 +10,7 @@ function scheduleDefaults(){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(state.wake||'')
 scheduleDefaults();
 function at(t,h,offset=0){let d=new Date(t),[hh,mm]=h.split(':').map(Number);d.setDate(d.getDate()+offset);d.setHours(hh,mm,0,0);return +d}
 function windowAt(t){let start=at(t,state.wake);if(t<start)start=at(t,state.wake,-1);let end=at(start,state.bed,state.bed<state.wake?1:0);let next=at(start,state.wake,1);return {start,end,next,mid:(start+end)/2,awake:t<end}}
-function rate(t){let w=windowAt(t);if(!w.awake)return 0;let p=(t-w.start)/(w.end-w.start);return p<=.5?4-6*p:1/(1+6*(p-.5))}
+function rate(t){let w=windowAt(t);if(!w.awake)return 0;let p=(t-w.start)/(w.end-w.start);return p<=.5?4-6*p:1/(1+14*(p-.5))}
 function boundary(t){let w=windowAt(t);return !w.awake?w.next:t<w.mid?w.mid:w.end}
 function integral(a,b){let m=(b-a)/60000;if(m<=0||!windowAt(a).awake)return 0;let r=rate(a),q=rate(b-0.01);if(Math.abs(r-q)<1e-10)return m*r;if(a>=windowAt(a).mid)return m*Math.log(r/q)/(1/q-1/r);return m*(r+q)/2}
 function untilUnlock(t,xp){let total=0;while(xp>1e-9){let end=boundary(t),gain=integral(t,end);if(gain>0&&xp<=gain){let lo=t,hi=end;for(let i=0;i<45;i++){let mid=(lo+hi)/2;if(integral(t,mid)<xp)lo=mid;else hi=mid}return total+(hi-t)/60000}xp-=gain;total+=(end-t)/60000;t=end}return total}
