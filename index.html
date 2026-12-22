@@ -11,7 +11,7 @@ function scheduleDefaults(){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(state.wake||'')
 scheduleDefaults();
 function at(t,h,offset=0){let d=new Date(t),[hh,mm]=h.split(':').map(Number);d.setDate(d.getDate()+offset);d.setHours(hh,mm,0,0);return +d}
 function windowAt(t){let start=at(t,state.wake);if(t<start)start=at(t,state.wake,-1);let end=at(start,state.bed,state.bed<state.wake?1:0);let next=at(start,state.wake,1);return {start,end,next,mid:(start+end)/2,awake:t<end}}
-function rate(t){let w=windowAt(t);if(!w.awake)return 0;let p=(t-w.start)/(w.end-w.start);return p<=.5?4-6*p:1/(1+14*(p-.5))}
+function rate(t){let w=windowAt(t);if(!w.awake)return 0;let p=(t-w.start)/(w.end-w.start);return p<=.5?4-6*p:1/(1+6*(p-.5))}
 function boundary(t){let w=windowAt(t);return !w.awake?w.next:t<w.mid?w.mid:w.end}
 // Within each half-day, XP minus the threshold is concave or linear.
 function crossing(t,end,s){let span=(end-t)/60000,r0=rate(t),cost=s.level+1;let f=m=>s.xp+m-cost/rate(Math.min(t+m*60000,end-0.01));if(s.xp+1e-9>=cost/r0)return 0;if(span<=0)return Infinity;let peak=span;if(t<windowAt(t).mid){let slope=6*60000/(windowAt(t).end-windowAt(t).start);peak=Math.max(0,Math.min(span,(r0-Math.sqrt(cost*slope))/slope));}if(f(peak)<0)return Infinity;let lo=0,hi=peak;for(let i=0;i<42;i++){let m=(lo+hi)/2;if(f(m)>=0)hi=m;else lo=m}return hi;}
