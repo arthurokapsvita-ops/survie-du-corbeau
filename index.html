@@ -6,12 +6,12 @@ if(!s.survivalV2){Object.assign(s,{energy:20,food:2000*(1-210/1440),water:1500*(
 let legacy={};try{legacy=JSON.parse(localStorage.getItem('alduin-reserves-24h-v1'))||{}}catch{}
 if(!s.extrasV1){s.customSkills=Array.isArray(legacy.customSkills)?legacy.customSkills.filter(x=>Array.isArray(x)&&/^custom\d+$/.test(x[0])):[];s.globalXP=Math.max(0,+legacy.globalXP||0);s.smokeDelay=Math.max(105,+legacy.smokeDelay||105);s.smokeLast=+legacy.smokeLast||0;s.smokeTotal=0;s.extrasV1=true;for(const [id,,lv] of s.customSkills){let x=legacy.skills?.[id],level=Math.max(1,Math.floor(+x?.level||lv||1));s.skills[id]={level,xp:Math.max(0,+x?.xp||0),reserve:level/4}}}
 if(!s.smokeReserveV2){s.smokeDelay=75;s.smokeReserve=0;s.smokeNext=Date.now()+75*60000;s.smokeReserveV2=true}
-function smokeAdvance(now=Date.now()){if(now>=s.smokeNext){let n=1+Math.floor((now-s.smokeNext)/(s.smokeDelay*60000));s.smokeReserve+=n;s.smokeNext+=n*s.smokeDelay*60000}}
+function smokeAdvance(now=Date.now()){while(now>=s.smokeNext){s.smokeReserve++;s.smokeDelay++;s.smokeNext+=s.smokeDelay*60000}}
 for(const entry of s.customSkills||[])if(s.skills[entry[0]])specs.push(entry);
 function cost(){return (specs.length+1)*1000}
 function escapeLabel(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function unlock(){advance();if(s.active||s.globalXP<cost())return;let n=prompt('Nom de la compétence');if(!n?.trim())return;let id='custom'+(specs.length+1),entry=[id,'⭐ '+n.trim().slice(0,60),1];s.globalXP-=cost();s.customSkills.push(entry);specs.push(entry);s.skills[id]={level:1,xp:0,reserve:0};save();render()}
-function smokeLog(){advance();smokeAdvance();s.smokeLast=Date.now();s.smokeReserve=Math.max(0,s.smokeReserve-1);s.smokeDelay+=1;s.smokeNext+=60000;s.smokeTotal++;save();render()}
+function smokeLog(){advance();smokeAdvance();s.smokeLast=Date.now();s.smokeReserve=Math.max(0,s.smokeReserve-1);s.smokeTotal++;save();render()}
 function renderExtras(){smokeAdvance();let left=Math.max(0,(s.smokeNext-Date.now())/60000);$('extras').innerHTML=`<div class="row"><span>Extension · ${Math.floor(s.globalXP)} / ${cost()} XP</span><button onclick="unlock()" ${s.active||s.globalXP<cost()?'disabled':''}>+ Compétence</button></div><div class="bar"><div class="fill" style="background:#14b8a6;width:${Math.min(100,100*s.globalXP/cost())}%"></div></div><div class="row"><span>🚬 ${s.smokeReserve} · Intervalle ${clock(s.smokeDelay)} · ${left>0?'reste '+clock(left):'intervalle écoulé'}</span><button onclick="smokeLog()">Enregistrer</button></div>`}
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{$('notice').textContent='Sauvegarde locale indisponible.'}}
 function limit(){return clamp(Math.min(s.energy/100,s.food/2000,s.water/1500,1-s.awake/1020),0,1)}
