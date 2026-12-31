@@ -72,9 +72,10 @@ else if(s.awakeSince==null||!Number.isFinite(s.awakeSince))s.awakeSince=s.at-Mat
 const AUTO_WAIT=60*MINUTE;
 function ranked(){return specs.slice().sort(([a],[b])=>s.skills[a].xp/required(s.skills[a])-s.skills[b].xp/required(s.skills[b]));}
 function autoReady(at){return s.autoProgress&&!s.sleep&&s.awakeSince!=null&&at-s.awakeSince>=AUTO_WAIT&&awakeRatio()>0}
+function progressLocked(){return specs.some(([id])=>s.skills[id].cooldownMs!==null);}
 function creditProgress(id){
  const x=s.skills[id];
- if(!x||s.sleep||awakeRatio()<=0||x.cooldownMs!==null)return false;
+ if(!x||s.sleep||awakeRatio()<=0||progressLocked())return false;
  const gain=Math.round(practiceMinutes(x)*MINUTE),delay=Math.round(pauseMinutes(x)*MINUTE);
  x.reserveMs+=gain;x.cooldownMs=delay;
  const label=specs.find(([k])=>k===id)?.[1]||'Compétence';
@@ -162,7 +163,7 @@ $('skills').innerHTML=ranked().filter(([id])=>s.skills[id].reserveMs>0||s.skills
  <div class="bar" role="progressbar" aria-label="Progression XP" aria-valuemin="0" aria-valuemax="${required(x)}" aria-valuenow="${x.xp}"><div class="fill" style="width:${clamp(p,0,100)}%"></div></div>
  <div class="row xp"><span>${display(x.xp)} / ${required(x)} XP</span><strong>${display(p)} %</strong></div>
  <div class="row subrow"><span class="small">Réserve · <strong>${time(x.reserveMs)}</strong></span><button class="${active?'stop':''}" onclick="practice('${id}')" ${!active&&(s.sleep||s.practicing||awakeRatio()<=0||x.reserveMs<=0)?'disabled':''}>${active?'Arrêter ■':'Pratiquer ▶'}</button></div>
- <div class="row subrow"><span class="small ${cooling?'cooldown':''}">${cooling?(s.practicing?'Délai suspendu':'Délai')+' · '+time(x.cooldownMs)+' · +'+reward+' XP':'+ '+time(practiceMinutes(x)*MINUTE)+' · délai '+time(pauseMinutes(x)*MINUTE)}</span><button onclick="progress('${id}')" ${s.sleep||cooling||awakeRatio()<=0?'disabled':''}>Progresser · +${reward} XP</button></div>
+ <div class="row subrow"><span class="small ${cooling?'cooldown':''}">${cooling?(s.practicing?'Délai suspendu':'Délai')+' · '+time(x.cooldownMs)+' · +'+reward+' XP':'+ '+time(practiceMinutes(x)*MINUTE)+' · délai '+time(pauseMinutes(x)*MINUTE)}</span><button onclick="progress('${id}')" ${s.sleep||progressLocked()||awakeRatio()<=0?'disabled':''}>Progresser · +${reward} XP</button></div>
  </section>`;
  }).join('');renderExtras();if(message)$('notice').textContent=message;
 }
