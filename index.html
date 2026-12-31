@@ -151,11 +151,12 @@ function sleepNeeded(){const m=Math.ceil(Math.max(0,s.awake)*7/17);return Math.f
 function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020)];let details=[Math.round(s.food)+' / 2000 kcal',Math.round(s.water)+' / 1500 ml',Math.floor(Math.max(0,1020-s.awake)/60)+'h'+String(Math.floor(Math.max(0,1020-s.awake)%60)).padStart(2,'0')+' / 17h00 · Sommeil : '+sleepNeeded()];$('vitals').innerHTML=vit.map(([id,label,color],i)=>`<div class="item"><div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">${Math.round(clamp(vals[i],0,100))} %</span></div><div class="bar"><div class="fill" style="background:${color};width:${clamp(vals[i],0,100)}%"></div></div><div class="row"><span class="tiny">${details[i]}</span><button onclick="action('${id}')">${i===0?'Manger +':i===1?'Boire +':s.sleep?'Se réveiller':'Dormir'}</button></div></div>`).join('');const waiting=s.awakeSince==null?AUTO_WAIT:Math.max(0,AUTO_WAIT-(Date.now()-s.awakeSince));
 $('auto-status').textContent=!s.autoProgress?'Auto · OFF':s.sleep?'Auto · sommeil':waiting>0?'Auto · '+timerClock(Math.ceil(waiting/1000)/60):awakeRatio()<=0?'Auto · repos':'Auto · ON';
 $('auto-status').setAttribute('aria-pressed',String(s.autoProgress));
-$('skills').innerHTML=ranked().map(([id,label])=>{
+$('skills').innerHTML=ranked().filter(([id])=>s.skills[id].reserveMs>0||s.skills[id].cooldownMs!==null).map(([id,label])=>{
  const x=s.skills[id],p=100*x.xp/required(x),active=s.practicing===id,cooling=x.cooldownMs!==null;
  const display=v=>Number(v.toFixed(2)).toLocaleString('fr-FR');
  const time=ms=>timerClock(Math.ceil(ms/1000)/60);
  const reward=nextReward(id);
+ if(x.reserveMs<=0&&cooling)return `<div class="skill row"><span class="small">${escapeLabel(label)}</span><span class="small cooldown">${s.practicing?'Suspendu · ':'Délai · '}${time(x.cooldownMs)}</span></div>`;
  return `<section class="skill ${active?'active':''}">
  <div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">Niv. ${x.level}</span></div>
  <div class="bar" role="progressbar" aria-label="Progression XP" aria-valuemin="0" aria-valuemax="${required(x)}" aria-valuenow="${x.xp}"><div class="fill" style="width:${clamp(p,0,100)}%"></div></div>
