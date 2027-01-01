@@ -19,8 +19,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{$('notice'
 const MINUTE=60000,EPS=0.01;
 function required(x){return x.level+1}
 function capacity(x){return Math.max(0,Number(x.cycleCapMs)||0)}
-function limit(id){return id==='cuisine'?1-clamp(s.food/2000,0,1):1}
-function usableMs(x,id){return id==='travail'?Infinity:Math.max(0,x.reserveMs-capacity(x)*(1-limit(id)))}
+function usableMs(x,id){return id==='travail'?Infinity:Math.max(0,x.reserveMs)}
 function normalize(x){
  x.level=Math.max(1,Math.floor(Number(x.level)||1));
  x.xp=Math.max(0,Number(x.xp)||0);
@@ -46,7 +45,7 @@ function cycleRule(now=Date.now()){
 function renewCycle(now=Date.now()){
  const rule=cycleRule(now);
  s.cycleDay=rule.day;s.cycleShare=rule.share;s.cycleHoliday=rule.holiday;
- s.pauseMs=0;s.pauseCapacityMs=0;s.pauseActive=false;s.practicing=null;
+ s.pauseMs=0;s.pauseCapacityMs=0;s.pauseSpentMs=0;s.pauseEarnedMs=0;s.pauseEarnV1=true;s.pauseActive=false;s.practicing=null;
  for(const [id] of specs){
    const x=s.skills[id];
    if(id==='travail'){x.reserveMs=0;x.cycleCapMs=0;continue;}
@@ -55,7 +54,7 @@ function renewCycle(now=Date.now()){
    x.reserveMs=x.cycleCapMs;
    s.pauseCapacityMs+=total-x.cycleCapMs;
  }
- s.pauseMs=s.pauseCapacityMs;
+ s.pauseMs=0;
 }
 if(!s.weekdayWake20270101){
  const now=Math.max(Date.now(),s.at);
@@ -65,21 +64,24 @@ if(!s.weekdayWake20270101){
 for(const k of ['energy','energyReset20270101','active','cycle','wakeWins','autoProgress','autoLastAt','awakeSince','practiceReserveV1','progressionV1','lockHour','lockSurvival','lockCuisine','hourBudget','budgetV3','weeklyV1'])delete s[k];
 s.pauseCapacityMs=Math.max(0,Number(s.pauseCapacityMs)||0);
 s.pauseMs=clamp(Number(s.pauseMs)||0,0,s.pauseCapacityMs);
+// Convertir une sauvegarde précédente sans recréditer les pauses déjà consommées.
+if(!s.pauseEarnV1){
+ s.pauseSpentMs=Math.max(0,s.pauseCapacityMs-s.pauseMs);
+ s.pauseEarnV1=true;
+}
+s.pauseSpentMs=clamp(Number(s.pauseSpentMs)||0,0,s.pauseCapacityMs);
+function refreshPause(){
+ const share=clamp(Number(s.cycleShare)||1,1,7);
+ const spent=specs.reduce((sum,[id])=>id==='travail'?sum:sum+Math.max(0,capacity(s.skills[id])-s.skills[id].reserveMs),0);
+ s.pauseEarnedMs=clamp(spent*(8-share)/share,0,s.pauseCapacityMs);
+ s.pauseMs=Math.max(0,s.pauseEarnedMs-s.pauseSpentMs);
+ if(s.pauseMs<=EPS){s.pauseMs=0;s.pauseActive=false;}
+}
+refreshPause();
 if(!s.skills[s.practicing]||s.sleep)s.practicing=null;
 if(s.sleep||s.practicing||s.pauseMs<=EPS)s.pauseActive=false;
 function ranked(){return specs.slice().sort(([a],[b])=>a==='travail'?-1:b==='travail'?1:usableMs(s.skills[b],b)-usableMs(s.skills[a],a));}
-function availableWindow(x,id){
- if(id==='travail')return Infinity;
- const free=usableMs(x,id);
- if(free<=EPS)return 0;
- if(id==='cuisine'){
-   if(s.food<=0)return x.reserveMs;
-   const untilEmpty=s.food/2000*1440*MINUTE;
-   const slope=1-capacity(x)/MINUTE/1440;
-   return Math.min(x.reserveMs,untilEmpty,slope>0?free/slope:Infinity);
- }
- return x.reserveMs;
-}
+function availableWindow(x,id){return usableMs(x,id)}
 function advance(now=Date.now()){
  now=Math.max(now,s.at);smokeAdvance(now);
  let at=s.at;
@@ -87,13 +89,13 @@ function advance(now=Date.now()){
    const id=s.practicing;
    if(!id){
      const dt=now-at;
-     if(s.pauseActive){s.pauseMs=Math.max(0,s.pauseMs-dt);if(s.pauseMs<=EPS){s.pauseMs=0;s.pauseActive=false;}}
+     if(s.pauseActive){s.pauseSpentMs+=Math.min(dt,s.pauseMs);refreshPause();}
      needs(dt/MINUTE);at=now;break;
    }
    const x=s.skills[id],before=x.level;
    const dt=Math.min(now-at,availableWindow(x,id),(required(x)-x.xp)*MINUTE);
    if(dt<=EPS||at+dt===at){s.practicing=null;continue;}
-   if(id!=='travail')x.reserveMs=Math.max(0,x.reserveMs-dt);
+   if(id!=='travail'){x.reserveMs=Math.max(0,x.reserveMs-dt);refreshPause();}
    x.xp+=dt/MINUTE;s.globalXP+=dt/MINUTE;needs(dt/MINUTE);normalize(x);
    if(x.level>before)message=(specs.find(([k])=>k===id)?.[1]||'Compétence')+' · Niveau '+x.level+' !';
    at+=dt;
