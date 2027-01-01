@@ -52,11 +52,8 @@ for(const [id] of specs){
 for(const k of ['energy','energyReset20270101','active','cycle','wakeWins','autoProgress','autoLastAt','awakeSince','practiceReserveV1','progressionV1','lockHour','lockSurvival','lockCuisine','hourBudget','budgetV3','weeklyV1','cycleDay','cycleShare','cycleHoliday','pauseSpentMs','pauseEarnedMs','weekdayWake20270101','pauseEarnV1'])delete s[k];
 s.pauseMs=Math.max(0,Number(s.pauseMs)||0);
 s.pauseCapacityMs=Math.max(s.pauseMs,Number(s.pauseCapacityMs)||0);
-// Bridage inverse : 5 % à plein éveil, 100 % à la fin de la jauge.
-const PAUSE_FLOOR=.05;
-s.pauseBasisMs=Math.max(s.pauseMs,Number(s.pauseBasisMs)||0);
-function pauseShare(){return Math.max(PAUSE_FLOOR,Math.floor(clamp(s.awake/1020,0,1)*10+1e-10)/10)}
-function pauseAvailable(){return clamp(s.pauseMs-s.pauseBasisMs*(1-pauseShare()),0,s.pauseMs)}
+delete s.pauseBasisMs;
+function pauseAvailable(){return s.pauseMs}
 function stopPause(){s.pauseActive=false;s.pauseSession=null;}
 if(!s.skills[s.practicing]||s.sleep||!s.session||s.session.id!==s.practicing){s.practicing=null;s.session=null;}
 if(s.sleep||s.practicing||!s.pauseActive||(!s.pauseSession&&pauseAvailable()<=EPS))stopPause();
@@ -102,7 +99,7 @@ function advance(now=Date.now()){
    c.left=Math.max(0,c.left-dt);
    x.fatigueMs=Math.min(FATIGUE_MAX,x.fatigueMs+dt);
    const gain=dt*c.pause/c.initial;
-   s.pauseMs+=gain;s.pauseCapacityMs+=gain;s.pauseBasisMs+=gain;
+   s.pauseMs+=gain;s.pauseCapacityMs+=gain;
    x.xp+=dt/MINUTE;s.globalXP+=dt/MINUTE;
    recover(dt,id);needs(dt/MINUTE);normalize(x);
    if(x.level>before)message=(specs.find(([k])=>k===id)?.[1]||'Compétence')+' · Niveau '+x.level+' !';
@@ -132,7 +129,7 @@ function action(id){
   let n=prompt(id==='food'?'Calories consommées (kcal)':'Eau consommée (ml)');
   if(n!==null&&Number.isFinite(+n)&&+n>0)s[id]=Math.min(id==='food'?2000:1500,s[id]+ +n);
  }else if(id==='awake'){
-  if(s.sleep){s.sleep=false;s.pauseBasisMs=s.pauseMs;}else{endSession(false);stopPause();s.sleep=true;}
+  if(s.sleep){s.sleep=false;}else{endSession(false);stopPause();s.sleep=true;}
  }
  save();render();
 }
@@ -143,7 +140,7 @@ function sleepNeeded(){const m=Math.ceil(Math.max(0,s.awake)*7/17);return Math.f
 function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020)];let details=[Math.round(s.food)+' / 2000 kcal',Math.round(s.water)+' / 1500 ml',Math.floor(Math.max(0,1020-s.awake)/60)+'h'+String(Math.floor(Math.max(0,1020-s.awake)%60)).padStart(2,'0')+' / 17h00 · Sommeil : '+sleepNeeded()];$('vitals').innerHTML=vit.map(([id,label,color],i)=>`<div class="item"><div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">${Math.round(clamp(vals[i],0,100))} %</span></div><div class="bar"><div class="fill" style="background:${color};width:${clamp(vals[i],0,100)}%"></div></div><div class="row"><span class="tiny">${details[i]}</span><button onclick="action('${id}')">${i===0?'Manger +':i===1?'Boire +':s.sleep?'Se réveiller':'Dormir'}</button></div></div>`).join('');
 
 const freePause=pauseAvailable(),freePct=s.pauseActive&&s.pauseSession?100*s.pauseSession.left/s.pauseSession.initial:s.pauseMs>0?100*freePause/s.pauseMs:0;
-$('pause').innerHTML=s.pauseMs>EPS?`<section class="skill ${s.pauseActive?'active':''}"><div class="row"><strong>🟢 Pause</strong><span class="muted">${timerClock(s.pauseMs/MINUTE)}</span></div><div class="bar" role="progressbar" aria-label="Pause disponible" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#22c55e 0% ${freePct}%,#35434c ${freePct}% 100%)"></div></div><div class="row subrow"><span class="small">${s.pauseActive&&s.pauseSession?'Restant '+timerClock(Math.ceil(s.pauseSession.left/1000)/60):timerClock(freePause/MINUTE)+' libre · '+(pauseShare()*100).toFixed(1)+' % débridée'}</span><button onclick="togglePause()" ${!s.pauseActive&&(s.sleep||s.practicing||freePause<=EPS)?'disabled':''}>${s.pauseActive?'Arrêter ■':'Pause ▶'}</button></div></section>`:'';
+$('pause').innerHTML=s.pauseMs>EPS?`<section class="skill ${s.pauseActive?'active':''}"><div class="row"><strong>🟢 Pause</strong><span class="muted">${timerClock(s.pauseMs/MINUTE)}</span></div><div class="bar" role="progressbar" aria-label="Pause disponible" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#22c55e 0% ${freePct}%,#35434c ${freePct}% 100%)"></div></div><div class="row subrow"><span class="small">${s.pauseActive&&s.pauseSession?'Restant '+timerClock(Math.ceil(s.pauseSession.left/1000)/60):timerClock(freePause/MINUTE)+' disponible'}</span><button onclick="togglePause()" ${!s.pauseActive&&(s.sleep||s.practicing||freePause<=EPS)?'disabled':''}>${s.pauseActive?'Arrêter ■':'Pause ▶'}</button></div></section>`:'';
 $('skills').innerHTML=ranked().map(([id,label])=>{
  const x=s.skills[id],active=s.practicing===id,q=preview(x),c=active?s.session:null;
  const pct=100*share(x),time=ms=>timerClock(ms/MINUTE);
