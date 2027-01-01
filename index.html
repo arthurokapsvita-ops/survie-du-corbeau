@@ -53,20 +53,20 @@ for(const k of ['energy','energyReset20270101','active','cycle','wakeWins','auto
 s.pauseMs=Math.max(0,Number(s.pauseMs)||0);
 s.pauseCapacityMs=Math.max(s.pauseMs,Number(s.pauseCapacityMs)||0);
 // Bridage inverse : 5 % à plein éveil, 100 % à la fin de la jauge.
-const AWAKE_MAX_MS=1020*MINUTE,PAUSE_FLOOR=.05;
+const PAUSE_FLOOR=.05;
 s.pauseBasisMs=Math.max(s.pauseMs,Number(s.pauseBasisMs)||0);
 function pauseShare(){return PAUSE_FLOOR+(1-PAUSE_FLOOR)*clamp(s.awake/1020,0,1)}
 function pauseAvailable(){return clamp(s.pauseMs-s.pauseBasisMs*(1-pauseShare()),0,s.pauseMs)}
-function pauseWindow(){
- const free=pauseAvailable();
- if(free<=EPS)return 0;
- const untilFull=Math.max(0,AWAKE_MAX_MS-s.awake*MINUTE);
- const slope=1-s.pauseBasisMs*(1-PAUSE_FLOOR)/AWAKE_MAX_MS;
- if(untilFull>0&&slope>0&&free/slope<untilFull)return Math.min(s.pauseMs,free/slope);
- return s.pauseMs;
-}
+function stopPause(){s.pauseActive=false;s.pauseSession=null;}
 if(!s.skills[s.practicing]||s.sleep||!s.session||s.session.id!==s.practicing){s.practicing=null;s.session=null;}
-if(s.sleep||s.practicing||pauseAvailable()<=EPS)s.pauseActive=false;
+if(s.sleep||s.practicing||pauseAvailable()<=EPS||!s.pauseActive)stopPause();
+else if(!s.pauseSession){
+ const initial=pauseAvailable();s.pauseSession={initial,left:initial};
+}else{
+ s.pauseSession.initial=Math.max(0,Number(s.pauseSession.initial)||0);
+ s.pauseSession.left=clamp(Number(s.pauseSession.left)||0,0,Math.min(s.pauseMs,s.pauseSession.initial));
+ if(s.pauseSession.left<=EPS)stopPause();
+}
 function ranked(){return specs.slice().sort(([a],[b])=>share(s.skills[b])-share(s.skills[a]));}
 function beginSession(id){
  const x=s.skills[id],quota=preview(x);
@@ -88,13 +88,13 @@ function advance(now=Date.now()){
    const id=s.practicing;
    if(!id){
      const dt=now-at;
-     if(s.pauseActive){
-       const windowMs=pauseWindow(),spent=Math.min(dt,windowMs);
-       s.pauseMs=Math.max(0,s.pauseMs-spent);
-       if(spent>=windowMs-EPS)s.pauseActive=false;
+     if(s.pauseActive&&s.pauseSession){
+       const c=s.pauseSession,spent=Math.min(dt,c.left,s.pauseMs,pauseAvailable());
+       s.pauseMs=Math.max(0,s.pauseMs-spent);c.left=Math.max(0,c.left-spent);
+       if(c.left<=EPS||spent<dt||s.pauseMs<=EPS)stopPause();
      }
      recover(dt,null);needs(dt/MINUTE);
-     if(pauseAvailable()<=EPS)s.pauseActive=false;
+     if(pauseAvailable()<=EPS)stopPause();
      at=now;break;
    }
    const x=s.skills[id],c=s.session,before=x.level;
@@ -120,8 +120,10 @@ function practice(id){
 }
 function togglePause(){
  advance();
- if(s.pauseActive)s.pauseActive=false;
- else if(!s.practicing&&!s.sleep&&pauseAvailable()>EPS)s.pauseActive=true;
+ if(s.pauseActive)stopPause();
+ else if(!s.practicing&&!s.sleep&&pauseAvailable()>EPS){
+   const initial=pauseAvailable();s.pauseSession={initial,left:initial};s.pauseActive=true;
+ }
  save();render();
 }
 const vit=[['food','🍖 Satiété','#f97316'],['water','💧 Hydratation','#3b82f6'],['awake','💤 Éveil','#a855f7']];
@@ -131,7 +133,7 @@ function action(id){
   let n=prompt(id==='food'?'Calories consommées (kcal)':'Eau consommée (ml)');
   if(n!==null&&Number.isFinite(+n)&&+n>0)s[id]=Math.min(id==='food'?2000:1500,s[id]+ +n);
  }else if(id==='awake'){
-  if(s.sleep){s.sleep=false;s.pauseBasisMs=s.pauseMs;}else{endSession(false);s.pauseActive=false;s.sleep=true;}
+  if(s.sleep){s.sleep=false;s.pauseBasisMs=s.pauseMs;}else{endSession(false);stopPause();s.sleep=true;}
  }
  save();render();
 }
@@ -141,8 +143,8 @@ function timerClock(m){let sec=Math.max(0,Math.floor(m*60+1e-8));return [Math.fl
 function sleepNeeded(){const m=Math.ceil(Math.max(0,s.awake)*7/17);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}
 function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020)];let details=[Math.round(s.food)+' / 2000 kcal',Math.round(s.water)+' / 1500 ml',Math.floor(Math.max(0,1020-s.awake)/60)+'h'+String(Math.floor(Math.max(0,1020-s.awake)%60)).padStart(2,'0')+' / 17h00 · Sommeil : '+sleepNeeded()];$('vitals').innerHTML=vit.map(([id,label,color],i)=>`<div class="item"><div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">${Math.round(clamp(vals[i],0,100))} %</span></div><div class="bar"><div class="fill" style="background:${color};width:${clamp(vals[i],0,100)}%"></div></div><div class="row"><span class="tiny">${details[i]}</span><button onclick="action('${id}')">${i===0?'Manger +':i===1?'Boire +':s.sleep?'Se réveiller':'Dormir'}</button></div></div>`).join('');
 
-const freePause=pauseAvailable(),freePct=s.pauseMs>0?100*freePause/s.pauseMs:0;
-$('pause').innerHTML=s.pauseMs>EPS?`<section class="skill ${s.pauseActive?'active':''}"><div class="row"><strong>🟢 Pause</strong><span class="muted">${timerClock(s.pauseMs/MINUTE)}</span></div><div class="bar" role="progressbar" aria-label="Pause disponible" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#22c55e 0% ${freePct}%,#35434c ${freePct}% 100%)"></div></div><div class="row subrow"><span class="small">${timerClock(freePause/MINUTE)} libre · ${(pauseShare()*100).toFixed(1)} % débridée</span><button onclick="togglePause()" ${!s.pauseActive&&(s.sleep||s.practicing||freePause<=EPS)?'disabled':''}>${s.pauseActive?'Arrêter ■':'Pause ▶'}</button></div></section>`:'';
+const freePause=pauseAvailable(),freePct=s.pauseActive&&s.pauseSession?100*s.pauseSession.left/s.pauseSession.initial:s.pauseMs>0?100*freePause/s.pauseMs:0;
+$('pause').innerHTML=s.pauseMs>EPS?`<section class="skill ${s.pauseActive?'active':''}"><div class="row"><strong>🟢 Pause</strong><span class="muted">${timerClock(s.pauseMs/MINUTE)}</span></div><div class="bar" role="progressbar" aria-label="Pause disponible" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#22c55e 0% ${freePct}%,#35434c ${freePct}% 100%)"></div></div><div class="row subrow"><span class="small">${s.pauseActive&&s.pauseSession?'Restant '+timerClock(Math.ceil(s.pauseSession.left/1000)/60):timerClock(freePause/MINUTE)+' libre · '+(pauseShare()*100).toFixed(1)+' % débridée'}</span><button onclick="togglePause()" ${!s.pauseActive&&(s.sleep||s.practicing||freePause<=EPS)?'disabled':''}>${s.pauseActive?'Arrêter ■':'Pause ▶'}</button></div></section>`:'';
 $('skills').innerHTML=ranked().map(([id,label])=>{
  const x=s.skills[id],active=s.practicing===id,q=preview(x),c=active?s.session:null;
  const pct=100*share(x),time=ms=>timerClock(ms/MINUTE);
