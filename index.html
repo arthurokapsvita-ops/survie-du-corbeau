@@ -55,11 +55,11 @@ s.pauseCapacityMs=Math.max(s.pauseMs,Number(s.pauseCapacityMs)||0);
 // Bridage inverse : 5 % à plein éveil, 100 % à la fin de la jauge.
 const PAUSE_FLOOR=.05;
 s.pauseBasisMs=Math.max(s.pauseMs,Number(s.pauseBasisMs)||0);
-function pauseShare(){return PAUSE_FLOOR+(1-PAUSE_FLOOR)*clamp(s.awake/1020,0,1)}
+function pauseShare(){return Math.max(PAUSE_FLOOR,Math.floor(clamp(s.awake/1020,0,1)*10+1e-10)/10)}
 function pauseAvailable(){return clamp(s.pauseMs-s.pauseBasisMs*(1-pauseShare()),0,s.pauseMs)}
 function stopPause(){s.pauseActive=false;s.pauseSession=null;}
 if(!s.skills[s.practicing]||s.sleep||!s.session||s.session.id!==s.practicing){s.practicing=null;s.session=null;}
-if(s.sleep||s.practicing||pauseAvailable()<=EPS||!s.pauseActive)stopPause();
+if(s.sleep||s.practicing||!s.pauseActive||(!s.pauseSession&&pauseAvailable()<=EPS))stopPause();
 else if(!s.pauseSession){
  const initial=pauseAvailable();s.pauseSession={initial,left:initial};
 }else{
@@ -89,12 +89,11 @@ function advance(now=Date.now()){
    if(!id){
      const dt=now-at;
      if(s.pauseActive&&s.pauseSession){
-       const c=s.pauseSession,spent=Math.min(dt,c.left,s.pauseMs,pauseAvailable());
+       const c=s.pauseSession,spent=Math.min(dt,c.left,s.pauseMs);
        s.pauseMs=Math.max(0,s.pauseMs-spent);c.left=Math.max(0,c.left-spent);
        if(c.left<=EPS||spent<dt||s.pauseMs<=EPS)stopPause();
      }
      recover(dt,null);needs(dt/MINUTE);
-     if(pauseAvailable()<=EPS)stopPause();
      at=now;break;
    }
    const x=s.skills[id],c=s.session,before=x.level;
