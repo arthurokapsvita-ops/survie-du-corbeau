@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Survie du Corbeau</title><style>*{box-sizing:border-box}body{background:#101820;color:#edf4f5;font:15px system-ui;max-width:560px;margin:auto;padding:16px}main{background:#19242c;border:1px solid #35434c;border-radius:16px;padding:18px}h1{text-align:center;font-size:23px;margin:0 0 24px}h2{font-size:16px;margin:18px 0}hr{border:0;border-top:1px solid #35434c;margin:20px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.muted{color:#aab8c2;font-size:12px}.bar{height:8px;background:#35434c;border-radius:20px;overflow:hidden;margin:7px 0}.fill{height:100%;border-radius:20px}.item{margin:0 0 17px}button{font:inherit;font-size:12px;color:#b9c9d2;background:transparent;border:0;padding:5px;cursor:pointer}button:disabled{opacity:.35}button:focus-visible{outline:2px solid #14b8a6}#notice{color:#ffcb83;font-size:12px}.tiny{font-size:9px;color:#aab8c2;font-variant-numeric:tabular-nums;line-height:1.2}.tiny-alone{text-align:right;margin-top:-3px}.micro{font-size:10px;color:#aab8c2;margin-top:8px}.micro button{font-size:10px;padding:4px}.micro .bar{height:3px;margin:3px 0}.skill{border:1px solid #35434c;border-radius:6px;padding:10px 11px;margin:0 0 8px;background:#1a252e}.skill.active{border-color:#14b8a6}.skill .bar{height:7px;border-radius:2px;margin:7px 0 4px}.skill .fill{border-radius:2px;background:#14b8a6}.xp{font-variant-numeric:tabular-nums;font-size:11px;color:#aab8c2}.skill button{font-size:11px;min-height:32px;padding:4px 0;white-space:nowrap}.skill button:not(:disabled){color:#9fe2d4}.skill .stop:not(:disabled){color:#f3948b}.skill .small{font-size:11px;color:#aab8c2;font-variant-numeric:tabular-nums}.skill .small strong{color:#e1ebee;font-size:12px}.skill .subrow{min-height:30px;flex-wrap:wrap;gap:4px 8px}.skill .cooldown{color:#e4bb83}.row strong{overflow-wrap:anywhere}#notice{min-height:1em}</style><main><h1>🐦‍⬛ Survie du Corbeau</h1><div id="vitals"></div><hr><div id="pause"></div><div class="row"><h2>Compétences</h2><span class="muted" id="cycle-day"></span></div><div id="skills"></div><div id="extras" class="micro"></div><div id="notice" role="status"></div></main><script>
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Survie du Corbeau</title><style>*{box-sizing:border-box}body{background:#101820;color:#edf4f5;font:15px system-ui;max-width:560px;margin:auto;padding:16px}main{background:#19242c;border:1px solid #35434c;border-radius:16px;padding:18px}h1{text-align:center;font-size:23px;margin:0 0 24px}h2{font-size:16px;margin:18px 0}hr{border:0;border-top:1px solid #35434c;margin:20px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.muted{color:#aab8c2;font-size:12px}.bar{height:8px;background:#35434c;border-radius:20px;overflow:hidden;margin:7px 0}.fill{height:100%;border-radius:20px}.item{margin:0 0 17px}button{font:inherit;font-size:12px;color:#b9c9d2;background:transparent;border:0;padding:5px;cursor:pointer}button:disabled{opacity:.35}button:focus-visible{outline:2px solid #14b8a6}#notice{color:#ffcb83;font-size:12px}.tiny{font-size:9px;color:#aab8c2;font-variant-numeric:tabular-nums;line-height:1.2}.tiny-alone{text-align:right;margin-top:-3px}.micro{font-size:10px;color:#aab8c2;margin-top:8px}.micro button{font-size:10px;padding:4px}.micro .bar{height:3px;margin:3px 0}.skill{border:1px solid #35434c;border-radius:6px;padding:10px 11px;margin:0 0 8px;background:#1a252e}.skill.active{border-color:#14b8a6}.skill .bar{height:7px;border-radius:2px;margin:7px 0 4px}.skill .fill{border-radius:2px;background:#14b8a6}.xp{font-variant-numeric:tabular-nums;font-size:11px;color:#aab8c2}.skill button{font-size:11px;min-height:32px;padding:4px 0;white-space:nowrap}.skill button:not(:disabled){color:#9fe2d4}.skill .stop:not(:disabled){color:#f3948b}.skill .small{font-size:11px;color:#aab8c2;font-variant-numeric:tabular-nums}.skill .small strong{color:#e1ebee;font-size:12px}.skill .subrow{min-height:30px;flex-wrap:wrap;gap:4px 8px}.skill .cooldown{color:#e4bb83}.row strong{overflow-wrap:anywhere}#notice{min-height:1em}</style><main><h1>🐦‍⬛ Survie du Corbeau</h1><div id="vitals"></div><hr><div id="pause"></div><h2>Compétences</h2><div id="skills"></div><div id="extras" class="micro"></div><div id="notice" role="status"></div></main><script>
 const specs=[['sport','🦁 Calisthénie',43],['rando','🏹 Randonnée',87],['hygiene','🧹 Hygiène',53],['cuisine','🍲 Cuisine',49],['montage','🎬 Montage vidéo',64],['drone','🪽 Drone',39],['travail','🏭 Travail alimentaire',481],['russe','📚 Parler russe',36],['admin','📁 Administratif',32]],key='corbeau-renaissance-v1', $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function fresh(){let old;try{old=JSON.parse(localStorage.getItem('alduin-reserves-24h-v1'))}catch{}let skills={};for(const [id,,lv] of specs){let level=Math.max(1,Math.floor(+old?.skills?.[id]?.level||lv));skills[id]={level,xp:Math.max(0,+old?.skills?.[id]?.xp||0)}}return {skills,food:2000,water:1500,awake:0,sleep:false,at:Date.now()}}
 let s;try{s=JSON.parse(localStorage.getItem(key))||fresh()}catch{s=fresh()}
@@ -11,77 +11,63 @@ function smokeAdvance(now=Date.now()){while(now>=s.smokeNext){s.smokeReserve++;s
 for(const entry of s.customSkills||[])if(s.skills[entry[0]])specs.push(entry);
 function cost(){return (specs.length+1)*1000}
 function escapeLabel(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function unlock(){advance();if(s.practicing||s.pauseActive||s.globalXP<cost())return;let n=prompt('Nom de la compétence');if(!n?.trim())return;let id='custom'+(specs.length+1),entry=[id,'⭐ '+n.trim().slice(0,60),1];s.globalXP-=cost();s.customSkills.push(entry);specs.push(entry);s.skills[id]={level:1,xp:0,reserveMs:0,cycleCapMs:0};save();render()}
+function unlock(){advance();if(s.practicing||s.pauseActive||s.globalXP<cost())return;let n=prompt('Nom de la compétence');if(!n?.trim())return;let id='custom'+(specs.length+1),entry=[id,'⭐ '+n.trim().slice(0,60),1];s.globalXP-=cost();s.customSkills.push(entry);specs.push(entry);s.skills[id]={level:1,xp:0,fatigueMs:0};save();render()}
 function smokeLog(){advance();smokeAdvance();s.smokeLast=Date.now();s.smokeReserve=Math.max(0,s.smokeReserve-1);s.smokeTotal++;save();render()}
 function renderExtras(){smokeAdvance();let left=Math.max(0,(s.smokeNext-Date.now())/60000);$('extras').innerHTML=`<div class="row"><span>Extension · ${Math.floor(s.globalXP)} / ${cost()} XP</span><button onclick="unlock()" ${s.practicing||s.pauseActive||s.globalXP<cost()?'disabled':''}>+ Compétence</button></div><div class="bar"><div class="fill" style="background:#14b8a6;width:${Math.min(100,100*s.globalXP/cost())}%"></div></div><div class="row"><span>🚬 ${s.smokeReserve} · Intervalle ${clock(s.smokeDelay)} · ${left>0?'reste '+clock(left):'intervalle écoulé'}</span><button onclick="smokeLog()">Enregistrer</button></div>`}
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{$('notice').textContent='Sauvegarde locale indisponible.'}}
-// Une allocation de pratique/pause par cycle d'éveil, sans recharge ni énergie.
-const MINUTE=60000,EPS=0.01;
+// Coefficient individuel continu : 12 h de pratique, 24 h de récupération.
+const MINUTE=60000,EPS=0.01,FATIGUE_MAX=12*60*MINUTE,MIN_SESSION=1000;
 function required(x){return x.level+1}
-function capacity(x){return Math.max(0,Number(x.cycleCapMs)||0)}
-function usableMs(x,id){return id==='travail'?Infinity:Math.max(0,x.reserveMs)}
+function share(x){return clamp(1-x.fatigueMs/FATIGUE_MAX,0,1)}
+function preview(x){
+ const total=x.level*MINUTE;
+ const practice=Math.min(Math.round(total*share(x)),FATIGUE_MAX-x.fatigueMs);
+ return {practice:Math.max(0,practice),pause:Math.max(0,total-practice)};
+}
+function usableMs(x,id){return s.practicing===id&&s.session?s.session.left:preview(x).practice}
 function normalize(x){
  x.level=Math.max(1,Math.floor(Number(x.level)||1));
  x.xp=Math.max(0,Number(x.xp)||0);
- while(x.xp>=required(x)-1e-9){x.xp=Math.max(0,x.xp-required(x));x.level++;}
- x.cycleCapMs=Math.max(0,Number(x.cycleCapMs)||0);
- x.reserveMs=clamp(Number(x.reserveMs)||0,0,capacity(x));
- delete x.reserve;delete x.cooldownMs;
-}
-for(const [id,,lv] of specs){
- if(!s.skills[id])s.skills[id]={level:lv,xp:0,reserveMs:0,cycleCapMs:0};
- normalize(s.skills[id]);
+ while(x.xp>=required(x)-EPS/MINUTE){x.xp=Math.max(0,x.xp-required(x));x.level++;}
+ x.fatigueMs=clamp(Number(x.fatigueMs)||0,0,FATIGUE_MAX);
 }
 function needs(m){s.food=Math.max(0,s.food-m*2000/1440);s.water=Math.max(0,s.water-m*1500/1440);s.awake=Math.max(0,s.awake+(s.sleep?-m*17/7:m))}
 let message='';
-const days=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
-function cycleRule(now=Date.now()){
- const d=new Date(now);
- // Exception ponctuelle demandée : vendredi 1er janvier 2027 compte comme dimanche.
- const holiday=d.getFullYear()===2027&&d.getMonth()===0&&d.getDate()===1;
- const day=holiday?0:d.getDay(),share=day===0?1:8-day;
- return {day,share,holiday};
-}
-function renewCycle(now=Date.now()){
- const rule=cycleRule(now);
- s.cycleDay=rule.day;s.cycleShare=rule.share;s.cycleHoliday=rule.holiday;
- s.pauseMs=0;s.pauseCapacityMs=0;s.pauseSpentMs=0;s.pauseEarnedMs=0;s.pauseEarnV1=true;s.pauseActive=false;s.practicing=null;
+for(const [id,,lv] of specs)if(!s.skills[id])s.skills[id]={level:lv,xp:0,fatigueMs:0};
+// Lors de la migration, garder la pause acquise, les niveaux et la pratique déjà dépensée.
+if(!s.individualFatigue20270101){
+ const now=Math.max(Date.now(),s.at),elapsed=Math.max(0,now-s.at);
  for(const [id] of specs){
    const x=s.skills[id];
-   if(id==='travail'){x.reserveMs=0;x.cycleCapMs=0;continue;}
-   const total=x.level*MINUTE;
-   x.cycleCapMs=Math.round(total*rule.share/8);
-   x.reserveMs=x.cycleCapMs;
-   s.pauseCapacityMs+=total-x.cycleCapMs;
+   x.fatigueMs=clamp(Math.max(0,(Number(x.cycleCapMs)||0)-(Number(x.reserveMs)||0))-elapsed/2,0,FATIGUE_MAX);
  }
- s.pauseMs=0;
+ needs(elapsed/MINUTE);s.at=now;
+ s.pauseMs=Math.max(0,Number(s.pauseMs)||0);
+ s.pauseCapacityMs=s.pauseMs;s.pauseActive=false;s.practicing=null;s.session=null;
+ s.individualFatigue20270101=true;
 }
-if(!s.weekdayWake20270101){
- const now=Math.max(Date.now(),s.at);
- needs(Math.max(0,now-s.at)/MINUTE);s.at=now;
- renewCycle(now);s.weekdayWake20270101=true;
+for(const [id] of specs){
+ const x=s.skills[id];normalize(x);delete x.reserve;delete x.reserveMs;delete x.cycleCapMs;delete x.cooldownMs;
 }
-for(const k of ['energy','energyReset20270101','active','cycle','wakeWins','autoProgress','autoLastAt','awakeSince','practiceReserveV1','progressionV1','lockHour','lockSurvival','lockCuisine','hourBudget','budgetV3','weeklyV1'])delete s[k];
-s.pauseCapacityMs=Math.max(0,Number(s.pauseCapacityMs)||0);
-s.pauseMs=clamp(Number(s.pauseMs)||0,0,s.pauseCapacityMs);
-// Convertir une sauvegarde précédente sans recréditer les pauses déjà consommées.
-if(!s.pauseEarnV1){
- s.pauseSpentMs=Math.max(0,s.pauseCapacityMs-s.pauseMs);
- s.pauseEarnV1=true;
-}
-s.pauseSpentMs=clamp(Number(s.pauseSpentMs)||0,0,s.pauseCapacityMs);
-function refreshPause(){
- const share=clamp(Number(s.cycleShare)||1,1,7);
- const spent=specs.reduce((sum,[id])=>id==='travail'?sum:sum+Math.max(0,capacity(s.skills[id])-s.skills[id].reserveMs),0);
- s.pauseEarnedMs=clamp(spent*(8-share)/share,0,s.pauseCapacityMs);
- s.pauseMs=Math.max(0,s.pauseEarnedMs-s.pauseSpentMs);
- if(s.pauseMs<=EPS){s.pauseMs=0;s.pauseActive=false;}
-}
-refreshPause();
-if(!s.skills[s.practicing]||s.sleep)s.practicing=null;
+for(const k of ['energy','energyReset20270101','active','cycle','wakeWins','autoProgress','autoLastAt','awakeSince','practiceReserveV1','progressionV1','lockHour','lockSurvival','lockCuisine','hourBudget','budgetV3','weeklyV1','cycleDay','cycleShare','cycleHoliday','pauseSpentMs','pauseEarnedMs','weekdayWake20270101','pauseEarnV1'])delete s[k];
+s.pauseMs=Math.max(0,Number(s.pauseMs)||0);
+s.pauseCapacityMs=Math.max(s.pauseMs,Number(s.pauseCapacityMs)||0);
+if(!s.skills[s.practicing]||s.sleep||!s.session||s.session.id!==s.practicing){s.practicing=null;s.session=null;}
 if(s.sleep||s.practicing||s.pauseMs<=EPS)s.pauseActive=false;
-function ranked(){return specs.slice().sort(([a],[b])=>a==='travail'?-1:b==='travail'?1:usableMs(s.skills[b],b)-usableMs(s.skills[a],a));}
-function availableWindow(x,id){return usableMs(x,id)}
+function ranked(){return specs.slice().sort(([a],[b])=>share(s.skills[b])-share(s.skills[a]));}
+function beginSession(id){
+ const x=s.skills[id],quota=preview(x);
+ if(quota.practice<MIN_SESSION)return false;
+ s.practicing=id;s.session={id,left:quota.practice,initial:quota.practice,pause:quota.pause};
+ return true;
+}
+function endSession(repeat=false){
+ const id=s.practicing;s.practicing=null;s.session=null;
+ if(repeat&&id==='travail'&&!s.sleep)beginSession(id);
+}
+function recover(dt,active){
+ for(const [id] of specs)if(id!==active)s.skills[id].fatigueMs=Math.max(0,s.skills[id].fatigueMs-dt/2);
+}
 function advance(now=Date.now()){
  now=Math.max(now,s.at);smokeAdvance(now);
  let at=s.at;
@@ -89,25 +75,28 @@ function advance(now=Date.now()){
    const id=s.practicing;
    if(!id){
      const dt=now-at;
-     if(s.pauseActive){s.pauseSpentMs+=Math.min(dt,s.pauseMs);refreshPause();}
-     needs(dt/MINUTE);at=now;break;
+     if(s.pauseActive){s.pauseMs=Math.max(0,s.pauseMs-dt);if(s.pauseMs<=EPS){s.pauseMs=0;s.pauseActive=false;}}
+     recover(dt,null);needs(dt/MINUTE);at=now;break;
    }
-   const x=s.skills[id],before=x.level;
-   const dt=Math.min(now-at,availableWindow(x,id),(required(x)-x.xp)*MINUTE);
-   if(dt<=EPS||at+dt===at){s.practicing=null;continue;}
-   if(id!=='travail'){x.reserveMs=Math.max(0,x.reserveMs-dt);refreshPause();}
-   x.xp+=dt/MINUTE;s.globalXP+=dt/MINUTE;needs(dt/MINUTE);normalize(x);
+   const x=s.skills[id],c=s.session,before=x.level;
+   const dt=Math.min(now-at,c.left,FATIGUE_MAX-x.fatigueMs,(required(x)-x.xp)*MINUTE);
+   if(dt<=EPS||at+dt===at){endSession(true);continue;}
+   c.left=Math.max(0,c.left-dt);
+   x.fatigueMs=Math.min(FATIGUE_MAX,x.fatigueMs+dt);
+   const gain=dt*c.pause/c.initial;
+   s.pauseMs+=gain;s.pauseCapacityMs+=gain;
+   x.xp+=dt/MINUTE;s.globalXP+=dt/MINUTE;
+   recover(dt,id);needs(dt/MINUTE);normalize(x);
    if(x.level>before)message=(specs.find(([k])=>k===id)?.[1]||'Compétence')+' · Niveau '+x.level+' !';
    at+=dt;
-   if(id!=='travail'&&usableMs(x,id)<=EPS)s.practicing=null;
+   if(c.left<=EPS||x.fatigueMs>=FATIGUE_MAX-EPS)endSession(true);
  }
  s.at=now;
- if(s.practicing&&s.practicing!=='travail'&&usableMs(s.skills[s.practicing],s.practicing)<=EPS)s.practicing=null;
 }
 function practice(id){
- advance();const x=s.skills[id];
- if(s.practicing===id)s.practicing=null;
- else if(!s.practicing&&!s.pauseActive&&!s.sleep&&x&&usableMs(x,id)>EPS)s.practicing=id;
+ advance();
+ if(s.practicing===id)endSession(false);
+ else if(!s.practicing&&!s.pauseActive&&!s.sleep&&s.skills[id])beginSession(id);
  save();render();
 }
 function togglePause(){
@@ -123,31 +112,34 @@ function action(id){
   let n=prompt(id==='food'?'Calories consommées (kcal)':'Eau consommée (ml)');
   if(n!==null&&Number.isFinite(+n)&&+n>0)s[id]=Math.min(id==='food'?2000:1500,s[id]+ +n);
  }else if(id==='awake'){
-  if(s.sleep){s.sleep=false;renewCycle(Date.now());}else{s.practicing=null;s.pauseActive=false;s.sleep=true;}
+  if(s.sleep)s.sleep=false;else{endSession(false);s.pauseActive=false;s.sleep=true;}
  }
- if(s.practicing&&s.practicing!=='travail'&&usableMs(s.skills[s.practicing],s.practicing)<=EPS)s.practicing=null;
  save();render();
 }
 function clock(m){let sec=Math.max(0,Math.floor(m*60+1e-8));return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")}
 function timerClock(m){let sec=Math.max(0,Math.floor(m*60+1e-8));return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(v=>String(v).padStart(2,"0")).join(":")}
 
 function sleepNeeded(){const m=Math.ceil(Math.max(0,s.awake)*7/17);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}
-function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020)];let details=[Math.round(s.food)+' / 2000 kcal',Math.round(s.water)+' / 1500 ml',Math.floor(Math.max(0,1020-s.awake)/60)+'h'+String(Math.floor(Math.max(0,1020-s.awake)%60)).padStart(2,'0')+' / 17h00 · Sommeil : '+sleepNeeded()];$('vitals').innerHTML=vit.map(([id,label,color],i)=>`<div class="item"><div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">${Math.round(clamp(vals[i],0,100))} %</span></div><div class="bar"><div class="fill" style="background:${color};width:${clamp(vals[i],0,100)}%"></div></div><div class="row"><span class="tiny">${details[i]}</span><button onclick="action('${id}')">${i===0?'Manger +':i===1?'Boire +':s.sleep?'Se réveiller':'Dormir'}</button></div></div>`).join('');$('cycle-day').textContent=days[s.cycleDay]+' · '+s.cycleShare+'/8 pratique'+(s.cycleHoliday?' · férié':'');
-const pausePercent=s.pauseCapacityMs>0?100*s.pauseMs/s.pauseCapacityMs:0;
-$('pause').innerHTML=s.pauseMs>EPS?`<section class="skill ${s.pauseActive?'active':''}"><div class="row"><strong>🟢 Pause</strong><span class="muted">${timerClock(s.pauseMs/MINUTE)}</span></div><div class="bar"><div class="fill" style="background:#22c55e;width:${pausePercent}%"></div></div><div class="row subrow"><span class="small">${s.pauseActive?'En cours':'Disponible'}</span><button onclick="togglePause()" ${!s.pauseActive&&(s.sleep||s.practicing)?'disabled':''}>${s.pauseActive?'Arrêter ■':'Pause ▶'}</button></div></section>`:'';
-$('skills').innerHTML=ranked().filter(([id])=>id==='travail'||s.practicing===id||usableMs(s.skills[id],id)>EPS).map(([id,label])=>{
- const x=s.skills[id],active=s.practicing===id,work=id==='travail';
- const full=work?100:capacity(x)>0?100*x.reserveMs/capacity(x):0;
- const free=work?100:capacity(x)>0?100*usableMs(x,id)/capacity(x):0;
- const locked=Math.max(0,full-free);
- const time=ms=>timerClock(ms/MINUTE);
+function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020)];let details=[Math.round(s.food)+' / 2000 kcal',Math.round(s.water)+' / 1500 ml',Math.floor(Math.max(0,1020-s.awake)/60)+'h'+String(Math.floor(Math.max(0,1020-s.awake)%60)).padStart(2,'0')+' / 17h00 · Sommeil : '+sleepNeeded()];$('vitals').innerHTML=vit.map(([id,label,color],i)=>`<div class="item"><div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">${Math.round(clamp(vals[i],0,100))} %</span></div><div class="bar"><div class="fill" style="background:${color};width:${clamp(vals[i],0,100)}%"></div></div><div class="row"><span class="tiny">${details[i]}</span><button onclick="action('${id}')">${i===0?'Manger +':i===1?'Boire +':s.sleep?'Se réveiller':'Dormir'}</button></div></div>`).join('');
+
+$('pause').innerHTML=s.pauseMs>EPS?`<section class="skill ${s.pauseActive?'active':''}"><div class="row"><strong>🟢 Pause</strong><span class="muted">${timerClock(s.pauseMs/MINUTE)}</span></div><div class="row subrow"><span class="small">${s.pauseActive?'En cours':'Disponible'}</span><button onclick="togglePause()" ${!s.pauseActive&&(s.sleep||s.practicing)?'disabled':''}>${s.pauseActive?'Arrêter ■':'Pause ▶'}</button></div></section>`:'';
+$('skills').innerHTML=ranked().map(([id,label])=>{
+ const x=s.skills[id],active=s.practicing===id,q=preview(x),c=active?s.session:null;
+ const pct=100*share(x),time=ms=>timerClock(ms/MINUTE);
  return `<section class="skill ${active?'active':''}">
  <div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">Niv. ${x.level}</span></div>
- <div class="bar" role="progressbar" aria-label="Réserve de pratique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${full}"><div class="fill" style="width:100%;background:linear-gradient(to right,#64748b 0% ${locked}%,#ef4444 ${locked}% ${full}%,#35434c ${full}% 100%)"></div></div>
- <div class="row subrow"><span class="small">${work?'Sans limite':time(x.reserveMs)+' / '+time(capacity(x))+' · '+time(usableMs(x,id))+' libre'}</span><button class="${active?'stop':''}" onclick="practice('${id}')" ${!active&&(s.sleep||s.practicing||s.pauseActive||usableMs(x,id)<=EPS)?'disabled':''}>${active?'Arrêter ■':'Pratiquer ▶'}</button></div>
+ <div class="bar" role="progressbar" aria-label="Part de pratique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#ef4444 0% ${pct}%,#22c55e ${pct}% 100%)"></div></div>
+ <div class="row"><span class="tiny">${pct.toFixed(1)} % pratique</span><span class="tiny">${(100-pct).toFixed(1)} % pause</span></div>
+ <div class="row subrow"><span class="small">${active?'Restant '+time(c.left):time(q.practice)+' · pause '+time(q.pause)}</span><button class="${active?'stop':''}" onclick="practice('${id}')" ${!active&&(s.sleep||s.practicing||s.pauseActive||q.practice<MIN_SESSION)?'disabled':''}>${active?'Arrêter ■':'Pratiquer ▶'}</button></div>
  </section>`;
  }).join('');renderExtras();if(message)$('notice').textContent=message;
 }
 function tick(){advance();save();render()}
+// Remise au minimum demandée, sans répétition à chaque ouverture.
+if(!s.individualMinReset20270101){
+ advance();endSession(false);
+ for(const [id] of specs)s.skills[id].fatigueMs=FATIGUE_MAX;
+ s.individualMinReset20270101=true;
+}
 tick();setInterval(tick,1000);document.addEventListener('visibilitychange',tick);window.addEventListener('pagehide',()=>{advance();save()});
 </script></html>
