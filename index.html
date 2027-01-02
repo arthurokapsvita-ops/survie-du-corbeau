@@ -11,7 +11,7 @@ function smokeAdvance(now=Date.now()){while(now>=s.smokeNext){s.smokeReserve++;s
 for(const entry of s.customSkills||[])if(s.skills[entry[0]])specs.push(entry);
 function cost(){return (specs.length+1)*1000}
 function escapeLabel(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function unlock(){advance();if(s.practicing||s.globalXP<cost())return;let n=prompt('Nom de la compétence');if(!n?.trim())return;let id='custom'+(specs.length+1),entry=[id,'⭐ '+n.trim().slice(0,60),1];s.globalXP-=cost();s.customSkills.push(entry);specs.push(entry);s.skills[id]={level:1,xp:0,reserveMs:0};save();render()}
+function unlock(){advance();if(s.practicing||s.globalXP<cost())return;let n=prompt('Nom de la compétence');if(!n?.trim())return;let id='custom'+(specs.length+1),entry=[id,'⭐ '+n.trim().slice(0,60),1];s.globalXP-=cost();s.customSkills.push(entry);specs.push(entry);s.skills[id]={level:1,xp:0,reserveMs:0,pendingReserveMs:0};save();render()}
 function smokeLog(){advance();smokeAdvance();s.smokeLast=Date.now();s.smokeReserve=Math.max(0,s.smokeReserve-1);s.smokeTotal++;save();render()}
 function renderExtras(){smokeAdvance();let left=Math.max(0,(s.smokeNext-Date.now())/60000);$('extras').innerHTML=`<div class="row"><span>Extension · ${Math.floor(s.globalXP)} / ${cost()} XP</span><button onclick="unlock()" ${s.practicing||s.globalXP<cost()?'disabled':''}>+ Compétence</button></div><div class="bar"><div class="fill" style="background:#14b8a6;width:${Math.min(100,100*s.globalXP/cost())}%"></div></div><div class="row"><span>🚬 ${s.smokeReserve} · Intervalle ${clock(s.smokeDelay)} · ${left>0?'reste '+clock(left):'intervalle écoulé'}</span><button onclick="smokeLog()">Enregistrer</button></div>`}
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{$('notice').textContent='Sauvegarde locale indisponible.'}}
@@ -20,10 +20,8 @@ const MINUTE=60000,EPS=0.01,ENERGY_DURATION=12*60*MINUTE,RESERVE_RECOVERY=24*60*
 if(!s.fourFactors20270102){s.energy=100;s.fourFactors20270102=true;}
 s.energy=clamp(Number(s.energy)||0,0,ENERGY_MAX);
 const AWAKE_LIMIT=1020;
-// Primitive de la fatigue normalisée : croît de 0 à 1 sur 17 h, puis reste à 1.
 function fatiguePrimitive(a){return a<=0?0:a<AWAKE_LIMIT?a*a/(2*AWAKE_LIMIT):a-AWAKE_LIMIT/2;}
 function fatigueIntegral(m,awake=s.awake,speed=1){return clamp((fatiguePrimitive(awake+speed*m)-fatiguePrimitive(awake))/speed,0,m);}
-// Coût intégré sur la durée réelle, indépendant de la fréquence des mises à jour.
 function energyCost(dt){const m=Math.max(0,dt)/MINUTE;return (m+fatigueIntegral(m))*100/720;}
 function energyRecovery(dt){const m=Math.max(0,dt)/MINUTE;return (m-fatigueIntegral(m,s.awake,s.sleep?-17/7:1))*100/720;}
 function energyWindow(){
@@ -34,6 +32,17 @@ function energyWindow(){
  return Math.max(0,minutes)*MINUTE;
 }
 function adjustEnergy(dt,active){s.energy=clamp(s.energy+(active?-energyCost(dt):energyRecovery(dt)),0,100);}
+delete s.energySlot;delete s.energyFatigue;
+// Crédit des réserves aux quatre horaires locaux, sans changer leur taux de génération.
+function reserveSlotStart(at){const d=new Date(at);d.setHours(Math.floor(d.getHours()/6)*6,0,0,0);return d.getTime();}
+function nextReserveSlot(at){const d=new Date(at);d.setHours(Math.floor(d.getHours()/6)*6+6,0,0,0);return d.getTime();}
+if(!Number.isFinite(s.reserveSlot))s.reserveSlot=reserveSlotStart(s.at);
+function syncReserveSlot(at){
+ const slot=reserveSlotStart(at);
+ if(s.reserveSlot===slot)return;
+ for(const [id] of specs){const x=s.skills[id];x.reserveMs+=x.pendingReserveMs;x.pendingReserveMs=0;}
+ s.reserveSlot=slot;
+}
 function required(x){return x.level+1}
 function share(x){return Math.max(0,x.reserveMs/(x.level*MINUTE))}
 function preview(x){
@@ -47,6 +56,7 @@ function normalize(x){
  x.xp=Math.max(0,Number(x.xp)||0);
  while(x.xp>=required(x)-EPS/MINUTE){x.xp=Math.max(0,x.xp-required(x));x.level++;}
  x.reserveMs=Math.max(0,Number(x.reserveMs)||0);
+ x.pendingReserveMs=Math.max(0,Number(x.pendingReserveMs)||0);
 }
 function needs(m){s.food=Math.max(0,s.food-m*2000/1440);s.water=Math.max(0,s.water-m*1500/1440);s.awake=Math.max(0,s.awake+(s.sleep?-m*17/7:m))}
 let message='';
@@ -84,29 +94,36 @@ function endSession(repeat=false){
  if(repeat&&id==='travail'&&!s.sleep)beginSession(id);
 }
 function recover(dt,active){
- for(const [id] of specs)if(id!==active){const x=s.skills[id];x.reserveMs+=dt*x.level*MINUTE/RESERVE_RECOVERY;}
+ for(const [id] of specs)if(id!==active){const x=s.skills[id];x.pendingReserveMs+=dt*x.level*MINUTE/RESERVE_RECOVERY;}
 }
 function advance(now=Date.now()){
  now=Math.max(now,s.at);smokeAdvance(now);
  let at=s.at;
  while(now-at>EPS){
+   syncReserveSlot(at);
+   const until=Math.min(now,nextReserveSlot(at));
    const id=s.practicing;
    if(!id){
-     const dt=now-at;
+     const dt=until-at;
      adjustEnergy(dt,false);recover(dt,null);needs(dt/MINUTE);
-     at=now;break;
+     at=until;continue;
    }
    const x=s.skills[id],c=s.session,before=x.level;
-   const dt=Math.min(now-at,c.left,x.reserveMs,(required(x)-x.xp)*MINUTE,energyWindow());
+   c.left=Math.min(c.left,energyWindow());
+   const dt=Math.min(until-at,c.left,x.reserveMs,(required(x)-x.xp)*MINUTE,energyWindow());
    if(dt<=EPS||at+dt===at){endSession(true);continue;}
    c.left=Math.max(0,c.left-dt);
    x.reserveMs=Math.max(0,x.reserveMs-dt);
    x.xp+=dt/MINUTE;s.globalXP+=dt/MINUTE;
    adjustEnergy(dt,true);recover(dt,id);needs(dt/MINUTE);normalize(x);
    if(x.level>before)message=(specs.find(([k])=>k===id)?.[1]||'Compétence')+' · Niveau '+x.level+' !';
-   at+=dt;
+   at=Math.min(until,at+dt);
+   syncReserveSlot(at);
+   c.left=Math.min(c.left,energyWindow());
    if(c.left<=EPS||x.reserveMs<=EPS||energyWindow()<=EPS)endSession(true);
  }
+ syncReserveSlot(now);
+ if(s.session)s.session.left=Math.min(s.session.left,energyWindow());
  s.at=now;
 }
 function practice(id){
