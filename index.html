@@ -25,12 +25,12 @@ function survivalWindow(){return Math.max(0,Math.min(s.energy/100*FATIGUE_MAX,s.
 function energyCost(dt){return Math.max(0,dt)/FATIGUE_MAX*100;}
 function adjustEnergy(dt,active){s.energy=clamp(s.energy+(active?-1:1)*energyCost(dt),0,100);}
 function required(x){return x.level+1}
-function share(x){return clamp(1-x.fatigueMs/FATIGUE_MAX,0,1)}
+function share(x){return Math.max(0,1-x.fatigueMs/FATIGUE_MAX)}
 function preview(x){
  const total=x.level*MINUTE;
- const raw=Math.max(0,Math.min(Math.round(total*share(x)),FATIGUE_MAX-x.fatigueMs));
+ const raw=Math.max(0,Math.round(total*share(x)));
  const locked=total*(1-survivalRatio());
- const practice=Math.max(0,Math.min(Math.round(raw-locked),survivalWindow()));
+ const practice=Math.max(0,Math.min(Math.round(raw-locked),survivalWindow(),FATIGUE_MAX-x.fatigueMs));
  return {practice,raw};
 }
 function usableMs(x,id){return s.practicing===id&&s.session?s.session.left:preview(x).practice}
@@ -38,7 +38,7 @@ function normalize(x){
  x.level=Math.max(1,Math.floor(Number(x.level)||1));
  x.xp=Math.max(0,Number(x.xp)||0);
  while(x.xp>=required(x)-EPS/MINUTE){x.xp=Math.max(0,x.xp-required(x));x.level++;}
- x.fatigueMs=clamp(Number(x.fatigueMs)||0,0,FATIGUE_MAX);
+ x.fatigueMs=Math.min(Number(x.fatigueMs)||0,FATIGUE_MAX);
 }
 function needs(m){s.food=Math.max(0,s.food-m*2000/1440);s.water=Math.max(0,s.water-m*1500/1440);s.awake=Math.max(0,s.awake+(s.sleep?-m*17/7:m))}
 let message='';
@@ -76,7 +76,7 @@ function endSession(repeat=false){
  if(repeat&&id==='travail'&&!s.sleep)beginSession(id);
 }
 function recover(dt,active){
- for(const [id] of specs)if(id!==active)s.skills[id].fatigueMs=Math.max(0,s.skills[id].fatigueMs-dt/2);
+ for(const [id] of specs)if(id!==active)s.skills[id].fatigueMs-=dt/2;
 }
 function advance(now=Date.now()){
  now=Math.max(now,s.at);smokeAdvance(now);
@@ -127,10 +127,11 @@ function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020),s.energy];
 $('skills').innerHTML=ranked().map(([id,label])=>{
  const x=s.skills[id],active=s.practicing===id,q=preview(x),c=active?s.session:null;
  const pct=100*share(x),freePct=100*q.practice/(x.level*MINUTE),rawPct=100*q.raw/(x.level*MINUTE),time=ms=>timerClock(ms/MINUTE);
- const lockPct=clamp(Math.max(rawPct-freePct,100*(1-survivalRatio())),0,100),filledLock=Math.min(rawPct,lockPct),end=Math.max(rawPct,lockPct);
+ const scale=Math.max(100,rawPct),lockPct=clamp(Math.max(rawPct-freePct,100*(1-survivalRatio())),0,scale),filledLock=Math.min(rawPct,lockPct),end=Math.max(rawPct,lockPct);
+ const pos=v=>100*v/scale;
  return `<section class="skill ${active?'active':''}">
  <div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">Niv. ${x.level}</span></div>
- <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#64748b 0% ${filledLock}%,#43505a ${filledLock}% ${lockPct}%,#ef4444 ${lockPct}% ${end}%,#35434c ${end}% 100%)"></div></div>
+ <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="${scale}" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#64748b 0% ${pos(filledLock)}%,#43505a ${pos(filledLock)}% ${pos(lockPct)}%,#ef4444 ${pos(lockPct)}% ${pos(end)}%,#35434c ${pos(end)}% 100%)"></div></div>
  <div class="row"><span class="tiny">${pct.toFixed(1)} % pratique</span><span class="tiny">${freePct.toFixed(1)} % libre</span></div>
  <div class="row subrow"><span class="small">${active?'Restant '+time(c.left):time(q.practice)+' disponible'} · ⚡ −${energyCost(active?c.left:q.practice).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} %</span><button class="${active?'stop':''}" onclick="practice('${id}')" ${!active&&(s.sleep||s.practicing||q.practice<MIN_SESSION)?'disabled':''}>${active?'Arrêter ■':'Pratiquer ▶'}</button></div>
  </section>`;
