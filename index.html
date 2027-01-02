@@ -72,7 +72,7 @@ if(s.pauseMs!=null)s.archivedPauseMs=Math.max(0,Number(s.pauseMs)||0)+Math.max(0
 for(const k of ['pauseMs','pauseCapacityMs','pauseBasisMs','pauseActive','pauseSession'])delete s[k];
 if(!s.skills[s.practicing]||s.sleep||!s.session||s.session.id!==s.practicing){s.practicing=null;s.session=null;}
 if(s.session){delete s.session.pause;s.session.left=Math.min(s.session.left,s.skills[s.practicing].reserveMs,energyWindow());}
-function ranked(){return specs.slice().sort(([a],[b])=>share(s.skills[b])-share(s.skills[a]));}
+function ranked(){return specs.slice().sort(([a],[b])=>energyCost(usableMs(s.skills[b],b))-energyCost(usableMs(s.skills[a],a))||share(s.skills[b])-share(s.skills[a]));}
 function beginSession(id){
  const x=s.skills[id],quota=preview(x);
  if(quota.practice<MIN_SESSION)return false;
