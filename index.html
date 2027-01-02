@@ -124,18 +124,17 @@ function timerClock(m){let sec=Math.max(0,Math.floor(m*60+1e-8));return [Math.fl
 function sleepNeeded(){const m=Math.ceil(Math.max(0,s.awake)*7/17);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}
 function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020),s.energy];let details=[Math.round(s.food)+' / 2000 kcal',Math.round(s.water)+' / 1500 ml',Math.floor(Math.max(0,1020-s.awake)/60)+'h'+String(Math.floor(Math.max(0,1020-s.awake)%60)).padStart(2,'0')+' / 17h00 · Sommeil : '+sleepNeeded(),s.energy.toFixed(1)+' / 100'];$('vitals').innerHTML=vit.map(([id,label,color],i)=>`<div class="item"><div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">${Math.round(clamp(vals[i],0,100))} %</span></div><div class="bar"><div class="fill" style="background:${color};width:${clamp(vals[i],0,100)}%"></div></div><div class="row"><span class="tiny">${details[i]}</span>${id==='energy'?'':`<button onclick="action('${id}')">${i===0?'Manger +':i===1?'Boire +':s.sleep?'Se réveiller':'Dormir'}</button>`}</div></div>`).join('');
 
-$('skills').innerHTML=ranked().map(([id,label])=>{
+$('skills').innerHTML=ranked().filter(([id])=>id===s.practicing||preview(s.skills[id]).practice>=MIN_SESSION).map(([id,label])=>{
  const x=s.skills[id],active=s.practicing===id,q=preview(x),c=active?s.session:null;
- const pct=100*share(x),freePct=100*q.practice/(x.level*MINUTE),rawPct=100*q.raw/(x.level*MINUTE),time=ms=>timerClock(ms/MINUTE);
- const scale=Math.max(100,rawPct),lockPct=clamp(Math.max(rawPct-freePct,100*(1-survivalRatio())),0,scale),filledLock=Math.min(rawPct,lockPct),end=Math.max(rawPct,lockPct);
+ const freePct=100*(active?c.left:q.practice)/(x.level*MINUTE),rawPct=100*q.raw/(x.level*MINUTE),time=ms=>timerClock(ms/MINUTE);
+ const scale=Math.max(100,rawPct),lockPct=clamp(rawPct-freePct,0,scale),end=clamp(lockPct+freePct,0,scale);
  const pos=v=>100*v/scale;
  return `<section class="skill ${active?'active':''}">
  <div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">Niv. ${x.level}</span></div>
- <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="${scale}" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#64748b 0% ${pos(filledLock)}%,#43505a ${pos(filledLock)}% ${pos(lockPct)}%,#ef4444 ${pos(lockPct)}% ${pos(end)}%,#35434c ${pos(end)}% 100%)"></div></div>
- <div class="row"><span class="tiny">${pct.toFixed(1)} % pratique</span><span class="tiny">${freePct.toFixed(1)} % libre</span></div>
+ <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="${scale}" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#35434c 0% ${pos(lockPct)}%,#ef4444 ${pos(lockPct)}% ${pos(end)}%,#35434c ${pos(end)}% 100%)"></div></div>
  <div class="row subrow"><span class="small">${active?'Restant '+time(c.left):time(q.practice)+' disponible'} · ⚡ −${energyCost(active?c.left:q.practice).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} %</span><button class="${active?'stop':''}" onclick="practice('${id}')" ${!active&&(s.sleep||s.practicing||q.practice<MIN_SESSION)?'disabled':''}>${active?'Arrêter ■':'Pratiquer ▶'}</button></div>
  </section>`;
- }).join('');renderExtras();if(message)$('notice').textContent=message;
+ }).join('')||'<p class="muted">Aucune pratique disponible.</p>';renderExtras();if(message)$('notice').textContent=message;
 }
 function tick(){advance();save();render()}
 tick();setInterval(tick,1000);document.addEventListener('visibilitychange',tick);window.addEventListener('pagehide',()=>{advance();save()});
