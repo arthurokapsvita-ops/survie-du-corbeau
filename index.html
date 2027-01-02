@@ -29,7 +29,8 @@ function share(x){return clamp(1-x.fatigueMs/FATIGUE_MAX,0,1)}
 function preview(x){
  const total=x.level*MINUTE;
  const raw=Math.max(0,Math.min(Math.round(total*share(x)),FATIGUE_MAX-x.fatigueMs));
- const practice=Math.max(0,Math.min(Math.round(raw*survivalRatio()),survivalWindow()));
+ const locked=total*(1-survivalRatio());
+ const practice=Math.max(0,Math.min(Math.round(raw-locked),survivalWindow()));
  return {practice,raw};
 }
 function usableMs(x,id){return s.practicing===id&&s.session?s.session.left:preview(x).practice}
@@ -126,9 +127,10 @@ function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020),s.energy];
 $('skills').innerHTML=ranked().map(([id,label])=>{
  const x=s.skills[id],active=s.practicing===id,q=preview(x),c=active?s.session:null;
  const pct=100*share(x),freePct=100*q.practice/(x.level*MINUTE),rawPct=100*q.raw/(x.level*MINUTE),time=ms=>timerClock(ms/MINUTE);
+ const lockPct=clamp(Math.max(rawPct-freePct,100*(1-survivalRatio())),0,100),filledLock=Math.min(rawPct,lockPct),end=Math.max(rawPct,lockPct);
  return `<section class="skill ${active?'active':''}">
  <div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">Niv. ${x.level}</span></div>
- <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#ef4444 0% ${freePct}%,#64748b ${freePct}% ${rawPct}%,#35434c ${rawPct}% 100%)"></div></div>
+ <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#64748b 0% ${filledLock}%,#43505a ${filledLock}% ${lockPct}%,#ef4444 ${lockPct}% ${end}%,#35434c ${end}% 100%)"></div></div>
  <div class="row"><span class="tiny">${pct.toFixed(1)} % pratique</span><span class="tiny">${freePct.toFixed(1)} % libre</span></div>
  <div class="row subrow"><span class="small">${active?'Restant '+time(c.left):time(q.practice)+' disponible'} · ⚡ −${energyCost(active?c.left:q.practice).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} %</span><button class="${active?'stop':''}" onclick="practice('${id}')" ${!active&&(s.sleep||s.practicing||q.practice<MIN_SESSION)?'disabled':''}>${active?'Arrêter ■':'Pratiquer ▶'}</button></div>
  </section>`;
