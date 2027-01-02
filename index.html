@@ -33,10 +33,10 @@ function energyWindow(){
 }
 function adjustEnergy(dt,active){s.energy=clamp(s.energy+(active?-energyCost(dt):energyRecovery(dt)),0,100);}
 delete s.energySlot;delete s.energyFatigue;
-// Crédit des réserves aux quatre horaires locaux, sans changer leur taux de génération.
-function reserveSlotStart(at){const d=new Date(at);d.setHours(Math.floor(d.getHours()/6)*6,0,0,0);return d.getTime();}
-function nextReserveSlot(at){const d=new Date(at);d.setHours(Math.floor(d.getHours()/6)*6+6,0,0,0);return d.getTime();}
-if(!Number.isFinite(s.reserveSlot))s.reserveSlot=reserveSlotStart(s.at);
+// Crédit des réserves à minuit et midi, sans changer leur taux de génération.
+function reserveSlotStart(at){const d=new Date(at);d.setHours(Math.floor(d.getHours()/12)*12,0,0,0);return d.getTime();}
+function nextReserveSlot(at){const d=new Date(at);d.setHours(Math.floor(d.getHours()/12)*12+12,0,0,0);return d.getTime();}
+if(!s.reserveSlots12h||!Number.isFinite(s.reserveSlot)){s.reserveSlot=reserveSlotStart(s.at);s.reserveSlots12h=true;}
 function syncReserveSlot(at){
  const slot=reserveSlotStart(at);
  if(s.reserveSlot===slot)return;
