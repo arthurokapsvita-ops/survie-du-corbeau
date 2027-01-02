@@ -19,18 +19,26 @@ function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{$('notice'
 const MINUTE=60000,EPS=0.01,ENERGY_DURATION=12*60*MINUTE,RESERVE_RECOVERY=24*60*MINUTE,MIN_SESSION=1000,ENERGY_MAX=100;
 if(!s.fourFactors20270102){s.energy=100;s.fourFactors20270102=true;}
 s.energy=clamp(Number(s.energy)||0,0,ENERGY_MAX);
-function survivalFactors(){return [s.energy/100,clamp(s.food/2000,0,1),clamp(s.water/1500,0,1),clamp(1-s.awake/1020,0,1)];}
-function survivalRatio(){return Math.min(...survivalFactors());}
-function survivalWindow(){return Math.max(0,Math.min(s.energy/100*ENERGY_DURATION,s.food/2000*1440*MINUTE,s.water/1500*1440*MINUTE,(1020-s.awake)*MINUTE));}
-function energyCost(dt){return Math.max(0,dt)/ENERGY_DURATION*100;}
-function adjustEnergy(dt,active){s.energy=clamp(s.energy+(active?-1:1)*energyCost(dt),0,100);}
+const AWAKE_LIMIT=1020;
+// Primitive de la fatigue normalisée : croît de 0 à 1 sur 17 h, puis reste à 1.
+function fatiguePrimitive(a){return a<=0?0:a<AWAKE_LIMIT?a*a/(2*AWAKE_LIMIT):a-AWAKE_LIMIT/2;}
+function fatigueIntegral(m,awake=s.awake,speed=1){return clamp((fatiguePrimitive(awake+speed*m)-fatiguePrimitive(awake))/speed,0,m);}
+// Coût intégré sur la durée réelle, indépendant de la fréquence des mises à jour.
+function energyCost(dt){const m=Math.max(0,dt)/MINUTE;return (m+fatigueIntegral(m))*100/720;}
+function energyRecovery(dt){const m=Math.max(0,dt)/MINUTE;return (m-fatigueIntegral(m,s.awake,s.sleep?-17/7:1))*100/720;}
+function energyWindow(){
+ const budget=clamp(s.energy,0,100)*720/100;
+ const awake=Math.max(0,s.awake),rate=1+clamp(awake/AWAKE_LIMIT,0,1);
+ const until=Math.max(0,AWAKE_LIMIT-awake),costUntil=until*(rate+2)/2;
+ const minutes=budget<=costUntil?2*budget/(rate+Math.sqrt(rate*rate+2*budget/AWAKE_LIMIT)):until+(budget-costUntil)/2;
+ return Math.max(0,minutes)*MINUTE;
+}
+function adjustEnergy(dt,active){s.energy=clamp(s.energy+(active?-energyCost(dt):energyRecovery(dt)),0,100);}
 function required(x){return x.level+1}
 function share(x){return Math.max(0,x.reserveMs/(x.level*MINUTE))}
 function preview(x){
- const total=x.level*MINUTE;
  const raw=Math.max(0,x.reserveMs);
- const locked=total*(1-survivalRatio());
- const practice=Math.max(0,Math.min(raw-locked,survivalWindow()));
+ const practice=Math.min(raw,energyWindow());
  return {practice,raw};
 }
 function usableMs(x,id){return s.practicing===id&&s.session?s.session.left:preview(x).practice}
@@ -63,7 +71,7 @@ for(const k of ['energyReset20270101','active','cycle','wakeWins','autoProgress'
 if(s.pauseMs!=null)s.archivedPauseMs=Math.max(0,Number(s.pauseMs)||0)+Math.max(0,Number(s.archivedPauseMs)||0);
 for(const k of ['pauseMs','pauseCapacityMs','pauseBasisMs','pauseActive','pauseSession'])delete s[k];
 if(!s.skills[s.practicing]||s.sleep||!s.session||s.session.id!==s.practicing){s.practicing=null;s.session=null;}
-if(s.session){delete s.session.pause;s.session.left=Math.min(s.session.left,s.skills[s.practicing].reserveMs);}
+if(s.session){delete s.session.pause;s.session.left=Math.min(s.session.left,s.skills[s.practicing].reserveMs,energyWindow());}
 function ranked(){return specs.slice().sort(([a],[b])=>share(s.skills[b])-share(s.skills[a]));}
 function beginSession(id){
  const x=s.skills[id],quota=preview(x);
@@ -89,7 +97,7 @@ function advance(now=Date.now()){
      at=now;break;
    }
    const x=s.skills[id],c=s.session,before=x.level;
-   const dt=Math.min(now-at,c.left,x.reserveMs,(required(x)-x.xp)*MINUTE,survivalWindow());
+   const dt=Math.min(now-at,c.left,x.reserveMs,(required(x)-x.xp)*MINUTE,energyWindow());
    if(dt<=EPS||at+dt===at){endSession(true);continue;}
    c.left=Math.max(0,c.left-dt);
    x.reserveMs=Math.max(0,x.reserveMs-dt);
@@ -97,7 +105,7 @@ function advance(now=Date.now()){
    adjustEnergy(dt,true);recover(dt,id);needs(dt/MINUTE);normalize(x);
    if(x.level>before)message=(specs.find(([k])=>k===id)?.[1]||'Compétence')+' · Niveau '+x.level+' !';
    at+=dt;
-   if(c.left<=EPS||x.reserveMs<=EPS||survivalWindow()<=EPS)endSession(true);
+   if(c.left<=EPS||x.reserveMs<=EPS||energyWindow()<=EPS)endSession(true);
  }
  s.at=now;
 }
@@ -127,11 +135,11 @@ function render(){let vals=[s.food/20,s.water/15,100*(1-s.awake/1020),s.energy];
 $('skills').innerHTML=ranked().filter(([id])=>id===s.practicing||preview(s.skills[id]).practice>=MIN_SESSION).map(([id,label])=>{
  const x=s.skills[id],active=s.practicing===id,q=preview(x),c=active?s.session:null;
  const freePct=100*(active?c.left:q.practice)/(x.level*MINUTE),rawPct=100*q.raw/(x.level*MINUTE),time=ms=>timerClock(ms/MINUTE);
- const scale=Math.max(100,rawPct),lockPct=clamp(rawPct-freePct,0,scale),end=clamp(lockPct+freePct,0,scale);
+ const scale=Math.max(100,rawPct);
  const pos=v=>100*v/scale;
  return `<section class="skill ${active?'active':''}">
  <div class="row"><strong>${escapeLabel(label)}</strong><span class="muted">Niv. ${x.level}</span></div>
- <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="${scale}" aria-valuenow="${freePct}"><div class="fill" style="width:100%;background:linear-gradient(to right,#35434c 0% ${pos(lockPct)}%,#ef4444 ${pos(lockPct)}% ${pos(end)}%,#35434c ${pos(end)}% 100%)"></div></div>
+ <div class="bar" role="progressbar" aria-label="Disponibilité de pratique" aria-valuemin="0" aria-valuemax="${scale}" aria-valuenow="${freePct}"><div class="fill" style="width:${pos(freePct)}%;background:#ef4444"></div></div>
  <div class="row subrow"><span class="small">${active?'Restant '+time(c.left):time(q.practice)+' disponible'} · ⚡ −${energyCost(active?c.left:q.practice).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} %</span><button class="${active?'stop':''}" onclick="practice('${id}')" ${!active&&(s.sleep||s.practicing||q.practice<MIN_SESSION)?'disabled':''}>${active?'Arrêter ■':'Pratiquer ▶'}</button></div>
  </section>`;
  }).join('')||'<p class="muted">Aucune pratique disponible.</p>';renderExtras();if(message)$('notice').textContent=message;
